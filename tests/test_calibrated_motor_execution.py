@@ -157,6 +157,52 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'固定预算'):
             verify_inputs(folder,self.exe.project)
 
+    def test_band_alignment_changes_the_native_mesh_angle_on_the_same_time_grid(self):
+        from modules.calibrated_motor_analysis import (
+            BAND_ALIGNED_PROTOCOL, BAND_SYNC_TIME_PROTOCOL, PERIODIC_FINE_PROTOCOL, band_mapping_snapshot,
+            execution_model_version, protocol,
+        )
+        selected = protocol(BAND_ALIGNED_PROTOCOL)
+        baseline = protocol(PERIODIC_FINE_PROTOCOL)
+        self.assertEqual({k: v for k, v in selected.items() if k not in ('id', 'band_mapping_angle_deg')},
+                         {k: v for k, v in baseline.items() if k != 'id'})
+        self.assertNotEqual(execution_model_version(BAND_ALIGNED_PROTOCOL),
+                            execution_model_version(PERIODIC_FINE_PROTOCOL))
+        self.assertEqual(execution_budget(BAND_ALIGNED_PROTOCOL), execution_budget(PERIODIC_FINE_PROTOCOL))
+        model = self.store / 'band_fixture.aedt'
+        fixture = (
+            "$begin 'MeshOperations'\n$begin 'CylindricalGap1'\n"
+            "Type='CylindricalGap'\nUseBandMappingAngle=true\nBandMappingAngle='(360/360) deg'\n"
+            "Objects(1619)\n$end 'CylindricalGap1'\n$end 'MeshOperations'\n"
+        )
+        model.write_text(fixture, encoding='utf-8')
+        app = MagicMock()
+        app.get_evaluated_value.return_value = -14.8
+        with self.assertRaisesRegex(ValueError, '未对齐'):
+            worker.configure_band_mapping(app, model, selected)
+        app.odesign.GetModule.assert_not_called()
+        app.get_evaluated_value.return_value = -15
+        result = worker.configure_band_mapping(app, model, selected)
+        self.assertEqual(result['initial_position_deg'], -15)
+        self.assertAlmostEqual(result['mechanical_step_deg'], 1.8)
+        app.odesign.GetModule.return_value.EditCylindricalGapOp.assert_called_once_with(
+            'CylindricalGap1', ['NAME:CylindricalGap1', 'UseBandMappingAngle:=', True,
+                                'BandMappingAngle:=', '0.6deg'])
+        with self.assertRaisesRegex(ValueError, '保存的运动带映射角不符'):
+            band_mapping_snapshot(fixture, 0.6)
+        saved = fixture.replace('(360/360) deg', '0.6deg')
+        self.assertEqual(band_mapping_snapshot(saved, 0.6)['band_object_id'], 1619)
+        app.reset_mock()
+        synchronized = protocol(BAND_SYNC_TIME_PROTOCOL)
+        self.assertEqual(synchronized['source_samples'], 271)
+        self.assertEqual(execution_budget(BAND_SYNC_TIME_PROTOCOL), execution_budget(PERIODIC_FINE_PROTOCOL))
+        retained = worker.configure_band_mapping(app, model, synchronized)
+        self.assertFalse(retained['mesh_operation_edited'])
+        self.assertAlmostEqual(retained['mechanical_step_deg'], 2)
+        app.odesign.GetModule.assert_not_called()
+        self.assertNotEqual(execution_model_version(BAND_SYNC_TIME_PROTOCOL),
+                            execution_model_version(PERIODIC_FINE_PROTOCOL))
+
     def test_fine100_saved_sampling_and_fixed_budget_are_verified(self):
         record=self.ready('v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1');folder=self.exe.path(record['id']);app=self.mock_app()
         app.materials.odefinition_manager.GetProjectMaterialNames.return_value=[]

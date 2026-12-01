@@ -1,0 +1,195 @@
+{
+  "analysis_scope": "The synchronized calculation also changes the time discretization. Official signed torque only; comparisons use each native grid. Angle and time controls do not independently identify a cause.",
+  "calibration": "cal_8fff23daed9e",
+  "completed_case_comparison": [
+    {
+      "case_id": "bhexec_0df1c044f222",
+      "cycles": [
+        {
+          "arithmetic_mean_Nm": 1.869642587086661,
+          "cycle": 1,
+          "electromagnetic_mechanical_power_W": 587.8979870590152,
+          "end_ms": 10.0,
+          "maximum_Nm": 2.10529261969507,
+          "minimum_Nm": 1.43571578915532,
+          "ripple_pct": 35.81309257525562,
+          "samples": 101,
+          "start_ms": 0.0,
+          "time_mean_Nm": 1.871337413484348
+        },
+        {
+          "arithmetic_mean_Nm": 1.8640793514646212,
+          "cycle": 2,
+          "electromagnetic_mechanical_power_W": 585.607322444187,
+          "end_ms": 19.9999999999999,
+          "maximum_Nm": 2.17365420550244,
+          "minimum_Nm": 1.51849140263195,
+          "ripple_pct": 35.14672282356025,
+          "samples": 101,
+          "start_ms": 10.0,
+          "time_mean_Nm": 1.8640460015560358
+        },
+        {
+          "arithmetic_mean_Nm": 1.856809132537379,
+          "cycle": 3,
+          "electromagnetic_mechanical_power_W": 583.2345229893245,
+          "end_ms": 30.0,
+          "maximum_Nm": 2.12752966048806,
+          "minimum_Nm": 1.11952994036401,
+          "ripple_pct": 54.28666320412759,
+          "samples": 101,
+          "start_ms": 19.9999999999999,
+          "time_mean_Nm": 1.8564931463118934
+        }
+      ],
+      "mesh": {
+        "band_mapping_angle_deg": 1.0,
+        "initial_mesh_triangles": 9200,
+        "native_profile_sha256": "5b790ac2fbdd5bb4ffb1103ddcd937246c4922770c699049d7a42c1fb265af08",
+        "native_time_records": 301
+      },
+      "model_version": "V8_2_scalar_RD_equivalent_BH_only_intrinsic_cycle3_fine100_v1",
+      "phase_metrics": {
+        "max_phase_delta_Nm": 0.74528514257302,
+        "max_phase_time_ms": 7.2,
+        "mean_gate_pass": true,
+        "periodic_stability_pass": false,
+        "phase_gate_Nm": 0.1,
+        "phase_gate_pass": false,
+        "phase_points_exceeding_gate": 20,
+        "relative_mean_gate": 0.02,
+        "relative_mean_torque_change": 0.0039154368641581535,
+        "rms_phase_delta_Nm": 0.13826511416531606,
+        "torque_numerical_acceptance": false
+      },
+      "source_samples": 301,
+      "state": "completed",
+      "torque_csv_sha256": "aea15d88609978b002a1673a93e46f2e8c6b0125df4d12b553033252e1ecda0f"
+    },
+    {
+      "case_id": "bhexec_12b333412580",
+      "cycles": [
+        {
+          "arithmetic_mean_Nm": 1.886385877234824,
+          "cycle": 1,
+          "electromagnetic_mechanical_power_W": 592.7147395474803,
+          "end_ms": 9.99999999999,
+          "maximum_Nm": 2.10017337219518,
+          "minimum_Nm": 1.68948473629651,
+          "ripple_pct": 21.77118906873294,
+          "samples": 91,
+          "start_ms": 0.0,
+          "time_mean_Nm": 1.8866696128481362
+        },
+        {
+          "arithmetic_mean_Nm": 1.8653081252925783,
+          "cycle": 2,
+          "electromagnetic_mechanical_power_W": 585.9786939933603,
+          "end_ms": 19.9999999999799,
+          "maximum_Nm": 2.28473869315496,
+          "minimum_Nm": 1.3406225003863,
+          "ripple_pct": 50.614489904748204,
+          "samples": 91,
+          "start_ms": 9.99999999999,
+          "time_mean_Nm": 1.8652281139115283
+        },
+        {
+          "arithmetic_mean_Nm": 1.866393257529487,
+          "cycle": 3,
+          "electromagnetic_mechanical_power_W": 586.3720338062163,
+          "end_ms": 30.0,
+          "maximum_Nm": 2.24990712431393,
+          "minimum_Nm": 1.55294648201764,
+          "ripple_pct": 37.34264681275397,
+          "samples": 91,
+          "start_ms": 19.9999999999799,
+          "time_mean_Nm": 1.866480153422146
+        }
+      ],
+      "mesh": {
+        "band_mapping_angle_deg": 1.0,
+        "initial_mesh_triangles": 9200,
+        "native_profile_sha256": "7be753f171d33235739987a1fe00dcfbaacfa0273c222b2a4944860f10924069",
+        "native_time_records": 271
+      },
+      "model_version": "V8_2_scalar_RD_equivalent_BH_only_intrinsic_cycle3_band1_step90_v1",
+      "phase_metrics": {
+        "max_phase_delta_Nm": 0.90928462392763,
+        "max_phase_time_ms": 1.4444444444444444,
+        "mean_gate_pass": true,
+        "periodic_stability_pass": false,
+        "phase_gate_Nm": 0.1,
+        "phase_gate_pass": false,
+        "phase_points_exceeding_gate": 16,
+        "relative_mean_gate": 0.02,
+        "relative_mean_torque_change": 0.0005814059992615234,
+        "rms_phase_delta_Nm": 0.12519208671269078,
+        "torque_numerical_acceptance": false
+      },
+      "source_samples": 271,
+      "state": "completed",
+      "torque_csv_sha256": "434c3936ecc3d3a25ee25248c4b08940945ea94d0fccbcce6ba2103c47a9d437"
+    }
+  ],
+  "existing_baseline": {
+    "execution": "bhexec_0df1c044f222",
+    "mechanical_step_deg": 1.8,
+    "official_points": 301,
+    "preserved_mesh_deg": 1,
+    "step_s": 0.0001
+  },
+  "material": "B30P105",
+  "max_coincident_time_difference_Nm": 0.30397629776276,
+  "max_cycle_delta_on_shared_phases_Nm": {
+    "baseline": 0.13935183270032,
+    "synchronized": 0.10197278980105
+  },
+  "model": "V8_2, RD-equivalent intrinsic B-H",
+  "native_attempts": 2,
+  "new_completed_motor_solves": 1,
+  "remesh_failure": {
+    "clone_mesh_fell_back_to_regular_mesh": true,
+    "dedicated_session_closed": true,
+    "execution": "bhexec_b7332e6d327c",
+    "mapped_mesh_deg": 0.6,
+    "mechanical_step_deg": 1.8,
+    "native_diagnostic": "Torque computation inside the moving parts failed; the solver indicated potentially missing band elements.",
+    "new_completed_solves": 0,
+    "official_torque_points": 0,
+    "saved_model_preflight": 1,
+    "solve_attempted": true,
+    "step_s": 0.0001
+  },
+  "same_inputs": {
+    "bank_sha256": "3cffed42ece56052a0518983b2d628dad376cbd266adfd224cc7b8b284caae33",
+    "input_sha256": {
+      "inputs/material.amat": "816594387910d0a97b7456f3c2441b088e3f0601b8c720a66e8d23c89b600e70",
+      "inputs/material.metadata.json": "7a29b74c89c1486f7f9de1631df94fb581d8cd26ba35aa35e9bf2782b3080063",
+      "inputs/motor.aedt": "f0533a249d0e70c3a3fa1cab14aa00b9327a26b4dbdb1b2749aacb164c36c88e"
+    }
+  },
+  "shared_cycle_phases_count": 11,
+  "shared_native_times_count": 31,
+  "test_input": {
+    "cores": 2,
+    "cycles": 3,
+    "initial_mechanical_deg": -15,
+    "per_attempt_wall_limit_seconds": 5400,
+    "poles": 4,
+    "relative_mean_torque_gate": 0.02,
+    "speed_rpm": 3000,
+    "torque_gate_Nm": 0.1
+  },
+  "time_grid_control": {
+    "dedicated_session_closed": true,
+    "execution": "bhexec_12b333412580",
+    "expected_points": 271,
+    "mechanical_step_deg": 2,
+    "mesh_operation_edited": false,
+    "new_completed_solves": 1,
+    "retained_original_mesh_deg": 1,
+    "saved_model_preflight": 1,
+    "status": "completed",
+    "step_s": 0.00011111111111111112
+  }
+}

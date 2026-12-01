@@ -37,6 +37,11 @@ PROTOCOLS[LOSS_PROTOCOL] = dict(PROTOCOLS[DEFAULT_PROTOCOL])
 PERIODIC_FINE_PROTOCOL = 'v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1'
 PROTOCOLS[PERIODIC_FINE_PROTOCOL] = dict(PROTOCOLS[DEFAULT_PROTOCOL], cycles=3,
     source_samples=301, stop_s=.03, selected_window_ms=[20,30])
+BAND_ALIGNED_PROTOCOL = 'v8_2_cycle3_RD_equivalent_intrinsic_fine100_band06_v1'
+PROTOCOLS[BAND_ALIGNED_PROTOCOL] = dict(PROTOCOLS[PERIODIC_FINE_PROTOCOL], band_mapping_angle_deg=0.6)
+BAND_SYNC_TIME_PROTOCOL = 'v8_2_cycle3_RD_equivalent_intrinsic_band1_step90_v1'
+PROTOCOLS[BAND_SYNC_TIME_PROTOCOL] = dict(PROTOCOLS[PERIODIC_FINE_PROTOCOL], source_samples=271,
+    points_per_cycle=90, band_mapping_angle_deg=1.0, preserve_native_band=True)
 
 
 def protocol(name):
@@ -53,7 +58,18 @@ def execution_model_version(measurement):
         return LOSS_MODEL
     if p.get('equivalent_direction'):
         if p.get('curve_representation')=='Intrinsic':
-            return 'V8_2_scalar_RD_equivalent_BH_only_intrinsic'+('_nosmooth' if p['solver_settings']['SmoothBHCurve'] is False else '')+('_cycle3' if p['cycles']==3 else '')+('_fine100' if p['points_per_cycle']==100 else '')+'_v1'
+            version = 'V8_2_scalar_RD_equivalent_BH_only_intrinsic'
+            if p['solver_settings']['SmoothBHCurve'] is False:
+                version += '_nosmooth'
+            if p['cycles'] == 3:
+                version += '_cycle3'
+            if p['points_per_cycle'] == 100:
+                version += '_fine100'
+            if measurement == BAND_ALIGNED_PROTOCOL:
+                version += '_band06'
+            if measurement == BAND_SYNC_TIME_PROTOCOL:
+                version += '_band1_step90'
+            return version + '_v1'
         return 'V8_2_scalar_'+p['equivalent_direction']+'_equivalent_BH_only'+('_stable' if p.get('solver_settings') else '')+'_v1'
     return 'V8_2_object_CS_BH_only_torque_smoothBH_v1' if measurement=='v8_2_cycle1_smooth_bh_v1' else 'V8_2_object_CS_BH_only_torque_v1'
 
@@ -70,6 +86,25 @@ def verify_solver_settings(saved_text,requested):
         else:matches=False
         if not matches:raise ValueError('实际保存求解设置不符：'+key)
     return found
+
+
+def band_mapping_snapshot(saved_text, expected_angle=None):
+    """Read the moving band's serialized mesh operation and its object assignment."""
+    operation = one(one(saved_text, 'MeshOperations'), 'CylindricalGap1')
+    angle = value(operation, 'BandMappingAngle')
+    assignments = re.findall(r'(?m)^\s*Objects\((\d+)\)\s*$', operation)
+    if (value(operation, 'Type') != 'CylindricalGap' or
+            value(operation, 'UseBandMappingAngle') != 'true' or not angle or
+            len(set(assignments)) != 1):
+        raise ValueError('保存的运动带网格操作或单对象绑定不符')
+    if expected_angle is not None:
+        decimal = re.fullmatch(r'(\d+(?:\.\d+)?)\s*deg', angle)
+        quotient = re.fullmatch(r'\(\s*(\d+)\s*/\s*([1-9]\d*)\s*\)\s*deg', angle)
+        number = float(decimal[1]) if decimal else (
+            int(quotient[1]) / int(quotient[2]) if quotient else None)
+        if number is None or not math.isclose(number, expected_angle, abs_tol=1e-12, rel_tol=1e-12):
+            raise ValueError('实际保存的运动带映射角不符')
+    return dict(operation='CylindricalGap1', band_object_id=int(assignments[0]), angle_expression=angle)
 
 
 def collect_torque(path,measurement='v8_2_cycle1'):

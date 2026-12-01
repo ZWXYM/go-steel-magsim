@@ -14,7 +14,9 @@ from pathlib import Path
 
 PROJECT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(PROJECT))
-from modules.calibrated_motor_analysis import collect_torque,execution_model_version,verify_solver_settings
+from modules.calibrated_motor_analysis import (
+    band_mapping_snapshot, collect_torque, execution_model_version, verify_solver_settings,
+)
 from modules.calibrated_motor_execution import read,verify_inputs,verify_model,execution_budget,execution_material_name,BUDGET,BUDGET_STOP_POLICY
 from modules.catalog_motor_loss import (
     REPORT, OBJECT_REPORT, QUANTITIES, catalog_native_arguments, collect_catalog_losses,
@@ -155,6 +157,26 @@ def seconds(value):
     if not match:raise ValueError('保存时间参数不是可核对的显式SI时间：'+str(value))
     return float(match[1])*{'s':1,'ms':1e-3,'us':1e-6,'ns':1e-9}[match[2]]
 
+
+def configure_band_mapping(app, project, protocol):
+    """Align the existing 2D band at fixed speed, time step and initial position."""
+    angle = protocol['band_mapping_angle_deg']
+    initial = float(app.get_evaluated_value('InitialPositionMD', units='deg'))
+    step = protocol['speed_rpm'] * 6 * protocol['requested_time_step_s']
+    offsets = [360 / angle, initial / angle, step / angle]
+    if any(not math.isfinite(v) or not math.isclose(v, round(v), abs_tol=1e-8, rel_tol=0) for v in offsets):
+        raise ValueError('运动带映射角与整周、初始角或每步转角未对齐')
+    preserve = protocol.get('preserve_native_band', False)
+    before = band_mapping_snapshot(project.read_text(encoding='utf-8-sig'), angle if preserve else None)
+    if not preserve:
+        operation = before['operation']
+        app.odesign.GetModule('MeshSetup').EditCylindricalGapOp(
+            operation, ['NAME:' + operation, 'UseBandMappingAngle:=', True,
+                        'BandMappingAngle:=', f'{angle:.12g}deg'])
+    return dict(initial_position_deg=initial, mechanical_step_deg=step, before=before,
+                mesh_operation_edited=not preserve)
+
+
 def configure(app,project,m,folder):
     before=verify_model(project,m);p=m['requested_protocol']
     direction=p.get('equivalent_direction');representation=p.get('curve_representation','Normal')
@@ -181,6 +203,9 @@ def configure(app,project,m,folder):
         SaveFieldsType='Every N Steps',**{'N Steps':'1','Steps From':'0s','Steps To':format(p['stop_s'],'.12g')+'s'})
     if p.get('solver_settings'):setup.props.update(p['solver_settings'])
     if setup.update() is not True:raise ValueError('原生时间设置更新失败')
+    band_change = None
+    if 'band_mapping_angle_deg' in p:
+        band_change = configure_band_mapping(app, project, p)
     app.save_project(str(project));after=verify_model(project,m,execution_material=True)
     if (after['operating_point']['cycles']!=str(p['cycles']) or after['operating_point']['points_per_cycle']!=str(p['points_per_cycle']) or
         not math.isclose(seconds(after['setup']['StopTime']),p['stop_s'],rel_tol=1e-10,abs_tol=1e-12) or
@@ -197,6 +222,10 @@ def configure(app,project,m,folder):
         original_loss_selection_preserved=True,solver_settings_requested=p.get('solver_settings',{}),solver_settings_saved=saved_solver,efficiency_enabled=False,optimization_ranking_enabled=False)
     if 'catalog_loss' in m:
         record['catalog_loss_native_scope'] = after['catalog_loss_native_scope']
+    if band_change is not None:
+        if band_change['before']['band_object_id'] != after['band_mapping']['band_object_id']:
+            raise ValueError('运动带网格操作的对象绑定改变')
+        record['band_mapping_change'] = dict(band_change, after=after['band_mapping'])
     write_json(folder/'configuration.json',record);return record
 
 def export_catalog_loss_reports(app, folder, configuration, torque):
@@ -234,14 +263,15 @@ def execute(app,project,m,folder,deadline,phase):
         raise RuntimeError('Maxwell转矩分析失败；不自动重试')
     if (folder/'budget_stop.json').exists():
         raise TimeoutError(f'达到{m["budget"]["wall_seconds"]}秒预算并已请求停止，保留现场，不将停止后的数据当完整结果')
-    if 'catalog_loss' in m:
+    band_control = 'band_mapping_change' in configuration
+    if 'catalog_loss' in m or band_control:
         write_json(folder/'solve_completed.json', dict(execution_id=m['id'], native_analyze_succeeded=True))
     # Collect a late solve as late, never silently turn an over-budget run into normal completion.
     phase('collecting');report=folder/'case/reports/Torque Plots.csv'
     export_report(app,'WB_BH_Torque',['-Moving1.Torque'],report)
     metrics=collect_torque(report,m['measurement_protocol'])
     losses = export_catalog_loss_reports(app, folder, configuration, metrics) if 'catalog_loss' in m else None
-    app.save_project(str(project));verify_model(project,m,execution_material=True)
+    app.save_project(str(project));solved = verify_model(project,m,execution_material=True)
     result=dict(execution_id=m['id'],analysis_plan_id=m['analysis_plan_id'],native_import_id=m['native_import_id'],
         material_name=m['material_name'],model_version=execution_model_version(m['measurement_protocol']),measurement_protocol=m['measurement_protocol'],
         parent_bank_sha256=m['parent_bank_sha256'],effective_bank_sha256=m['effective_bank_sha256'],
@@ -265,6 +295,12 @@ def execute(app,project,m,folder,deadline,phase):
         if m['catalog_loss'].get('reference_version') == 'reviewed_motor_loss_snapshot_v1':
             result.update(source_scope='reviewed_loss_engineering_motor_estimate',
                           model_scope='Scalar RD-equivalent B-H with frozen published multi-frequency loss coefficients at the saved operating point.')
+    if band_control:
+        result['band_mapping'] = solved['band_mapping']
+        if solved['band_mapping'] != configuration['band_mapping_change']['after']:
+            raise ValueError('求解后的运动带设置与预检不符')
+        identity = read(folder/'desktop_session.json')['identity']
+        write_json(folder/'native_messages.json', collect_solve_messages(app, identity, project.stem, m['design']))
     write_json(folder/'result.json',result)
     names=['execution_id','material_name','measurement_protocol','T_avg_Nm','T_min_Nm','T_max_Nm','K_T_ripple_pct','torque_csv_sha256']
     summary = {key:(result[key] if key in result else metrics[key]) for key in names}

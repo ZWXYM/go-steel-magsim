@@ -10,7 +10,10 @@ import zipfile
 from datetime import datetime,timezone
 from pathlib import Path
 
-from modules.calibrated_motor_analysis import collect_torque,protocol,execution_model_version,verify_solver_settings
+from modules.calibrated_motor_analysis import (
+    BAND_SYNC_TIME_PROTOCOL, band_mapping_snapshot, collect_torque, execution_model_version,
+    protocol, verify_solver_settings,
+)
 from modules.catalog_motor_loss import (
     PROTOCOL as LOSS_PROTOCOL, SNAPSHOT, catalog_material_name, collect_catalog_losses,
     loss_contract, verify_catalog_material, verify_loss_scope,
@@ -37,6 +40,8 @@ def execution_budget(measurement, preflight_only=False):
             raise ValueError('原生无求解预检适用于目录铁损协议')
         return dict(BUDGET, motor_solves=0, wall_seconds=240)
     settings=protocol(measurement)
+    if measurement == BAND_SYNC_TIME_PROTOCOL:
+        return dict(BUDGET, wall_seconds=5400)
     return dict(BUDGET,wall_seconds=1800*settings['cycles'] if settings['points_per_cycle']==100 else BUDGET['wall_seconds'])
 
 def execution_support(measurement, loss=None):
@@ -78,6 +83,9 @@ def verify_model(path,manifest,*,execution_material=False):
         raise ValueError('实际保存工程的材料、48插片/CS、损耗选择或运行点不符')
     if manifest['measurement_protocol'] == LOSS_PROTOCOL:
         audit['catalog_loss_native_scope'] = verify_loss_scope(text, audit)
+    angle = manifest.get('requested_protocol', {}).get('band_mapping_angle_deg')
+    if execution_material and angle is not None:
+        audit['band_mapping'] = band_mapping_snapshot(text, angle)
     return audit
 
 def verify_inputs(folder,project,*,dispatch=False):
@@ -214,6 +222,9 @@ class CalibratedMotorExecution:
                     saved.get('model_version')!=execution_model_version(m['measurement_protocol']) or
                     audit_project(folder/'case/motor.aedt')['setup'].get('SmoothBHCurve')!=str(m['requested_protocol']['solver_settings']['SmoothBHCurve']).lower()):
                     raise ValueError('平滑诊断的结果版本或实际保存设置不符')
+            if 'band_mapping_angle_deg' in m['requested_protocol']:
+                if saved.get('band_mapping') != audit['band_mapping']:
+                    raise ValueError('转矩结果与求解后的运动带设置不符')
             result.update(result=saved,result_available=True,new_Maxwell_solves=1)
         stop_path=folder/'budget_stop.json'
         if stop_path.exists():
