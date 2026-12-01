@@ -1,0 +1,4 @@
+﻿first_cycle,second_cycle,phase_rmse_Nm,max_phase_delta_Nm,max_phase_index,max_phase_time_ms,relative_arithmetic_mean_change,gate_max_phase_delta_Nm,gate_relative_mean,phase_gate_passed,mean_gate_passed
+1,2,0.09267115362017396,0.43378037564384986,1,0.1,0.002984441417511729,0.1,0.02,False,True
+1,3,0.13208884509439728,0.81771751393302,72,7.2,0.0069115636736150855,0.1,0.02,False,True
+2,3,0.13826511416531606,0.74528514257302,72,7.2,0.0039154368641583105,0.1,0.02,False,True

@@ -25,6 +25,33 @@ class BHAnalysisTests(unittest.TestCase):
         self.assertEqual(current['measurement_protocol'],'v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1');self.assertEqual(current['requested_protocol']['source_samples'],101)
         legacy=self.prepare('v8_2_cycle1');self.assertEqual(legacy['requested_protocol']['source_samples'],31)
 
+    def test_three_cycle_fine_protocol_preserves_the_grid_and_selects_the_last_cycle(self):
+        name='v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1'
+        p=protocol(name)
+        self.assertEqual((p['source_samples'],p['points_per_cycle'],p['stop_s']),(301,100,.03))
+        self.assertEqual(p['selected_window_ms'],[20,30])
+        self.assertNotEqual(execution_model_version(name),execution_model_version('v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1'))
+        path=self.fixture_csv(name)
+        result=collect_torque(path,name)
+        self.assertEqual((result['source_n_samples'],result['n_samples']),(301,101))
+        self.assertTrue(result['torque_numerical_acceptance'])
+        self.assertTrue(result['periodic_torque_stability']['passed'])
+        with self.assertRaisesRegex(ValueError,'时间网格'):
+            collect_torque(path,'v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1')
+
+    def test_three_cycle_fine_does_not_accept_a_phase_mismatch(self):
+        name='v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1'
+        path=self.fixture_csv(name)
+        with path.open(newline='') as stream:
+            rows=list(csv.reader(stream))
+        rows[151][1]=str(float(rows[151][1])+250)
+        with path.open('w',newline='') as stream:
+            csv.writer(stream).writerows(rows)
+        result=collect_torque(path,name)
+        self.assertFalse(result['torque_numerical_acceptance'])
+        self.assertFalse(result['periodic_torque_stability']['passed'])
+        self.assertGreater(result['periodic_torque_stability']['max_phase_torque_delta_Nm'],.1)
+
     def test_fine100_is_a_distinct_101_point_protocol_and_does_not_change_coarse(self):
         coarse=protocol('v8_2_cycle1_RD_equivalent_intrinsic_v1');fine=protocol('v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1')
         self.assertEqual((coarse['points_per_cycle'],coarse['source_samples'],coarse['requested_time_step_s']),(30,31,1/3000))

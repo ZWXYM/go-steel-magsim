@@ -144,6 +144,19 @@ class ExecutionTests(unittest.TestCase):
         self.assertTrue(result['metrics']['torque_numerical_acceptance']);self.assertFalse(result['efficiency_enabled'])
         self.assertEqual(execution_budget('v8_2_cycle1_RD_equivalent_intrinsic_v1'),BUDGET)
 
+    def test_three_cycle_fine_budget_and_native_sampling_are_frozen(self):
+        name='v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1'
+        record=self.ready(name)
+        self.assertEqual(record['budget']['wall_seconds'],5400)
+        self.assertEqual(execution_budget('v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1')['wall_seconds'],1800)
+        self.assertEqual(record['requested_protocol']['source_samples'],301)
+        folder=self.exe.path(record['id'])
+        manifest=read(folder/'manifest.json')
+        manifest['budget']['wall_seconds']=1800
+        write_json(folder/'manifest.json',manifest)
+        with self.assertRaisesRegex(ValueError,'固定预算'):
+            verify_inputs(folder,self.exe.project)
+
     def test_fine100_saved_sampling_and_fixed_budget_are_verified(self):
         record=self.ready('v8_2_cycle1_RD_equivalent_intrinsic_fine100_v1');folder=self.exe.path(record['id']);app=self.mock_app()
         app.materials.odefinition_manager.GetProjectMaterialNames.return_value=[]

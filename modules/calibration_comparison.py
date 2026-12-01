@@ -108,7 +108,7 @@ def compare_calibrations(storage, baseline, candidate, baseline_sha, candidate_s
                     material_holdout_max_abs_B800_error_T=max(b800))
 
     deltas = [row['holdout_delta_rmse_T'] for row in rows]
-    result = dict(version=VERSION, baseline=identity(left,baseline_sha,'baseline'),
+    result = dict(version=VERSION, metric_window=dict(node_rmse_min_H_A_per_m=100), baseline=identity(left,baseline_sha,'baseline'),
                   candidate=identity(right,candidate_sha,'candidate'), rows=rows, grades=sorted(grades),
                   improved_holdout_directions=sum(delta < -1e-12 for delta in deltas),
                   worsened_holdout_directions=sum(delta > 1e-12 for delta in deltas),

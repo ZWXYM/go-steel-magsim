@@ -43,7 +43,8 @@
    const item=element('li');list.append(item);
    if(!row.readable||!validCal(row.id)){item.append(element('strong',row.id),element('p',row.error||'记录编号不符','error'));continue}
    item.append(element('strong',row.id+' · '+row.selected_grades.join('、')),element('small',row.calibration_version+' · H：'+row.H_axis));
-   item.append(element('p','拟合平均RMSE '+numeric(row.calibration_fit?.mean_rmse_T)+' T；整材料留出平均RMSE '+numeric(row.material_holdout?.mean_rmse_T)+' T。'));
+   const metricScope=['fixed_h_nested_transfer_v2','fixed_h_regularized_transfer_v3','fixed_h_reference_dominant_transfer_v4'].includes(row.calibration_version)?'（H≥100 A/m）':'';
+   item.append(element('p','拟合平均RMSE'+metricScope+' '+numeric(row.calibration_fit?.mean_rmse_T)+' T；整材料留出平均RMSE'+metricScope+' '+numeric(row.material_holdout?.mean_rmse_T)+' T。'));
    item.append(element('span','校准库 SHA-256：'+row.bank_sha256,'sha'));
    item.append(link('查看材料与来源','/material-library?calibration='+row.id),link('下载原报告','/api/workbench/files/calibration/'+row.id+'/report.json'));
   }
@@ -90,7 +91,7 @@
     for(const key of ['fit_baseline_rmse_T','fit_candidate_rmse_T','holdout_baseline_rmse_T','holdout_candidate_rmse_T','holdout_delta_rmse_T','holdout_baseline_B800_error_T','holdout_candidate_B800_error_T'])tr.append(element('td',numeric(row[key])));
     rows.append(tr);
    }
-   $('calibrationComparisonStatus').textContent=`整牌号留出平均 RMSE ${numeric(result.baseline.material_holdout_mean_rmse_T)} → ${numeric(result.candidate.material_holdout_mean_rmse_T)} T。${result.improved_holdout_directions} 个方向改善，${result.worsened_holdout_directions} 个方向增大。最大 |B800 误差| ${numeric(result.baseline.material_holdout_max_abs_B800_error_T)} → ${numeric(result.candidate.material_holdout_max_abs_B800_error_T)} T。`;
+   $('calibrationComparisonStatus').textContent=`整牌号留出平均 RMSE（H≥100 A/m） ${numeric(result.baseline.material_holdout_mean_rmse_T)} → ${numeric(result.candidate.material_holdout_mean_rmse_T)} T。${result.improved_holdout_directions} 个方向改善，${result.worsened_holdout_directions} 个方向增大。最大 |B800 误差| ${numeric(result.baseline.material_holdout_max_abs_B800_error_T)} → ${numeric(result.candidate.material_holdout_max_abs_B800_error_T)} T。`;
    $('calibrationComparisonResults').hidden=false;
    $('calibrationComparisonLinks').append(link('下载逐方向 CSV',url+'&format=csv'),link('下载对照及原报告',url+'&format=zip'));
   }catch(error){if(generation===compareGeneration)$('calibrationComparisonStatus').textContent=error.message}

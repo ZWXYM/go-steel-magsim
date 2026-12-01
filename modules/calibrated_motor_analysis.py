@@ -34,6 +34,9 @@ PROTOCOLS={
     'v8_2_cycle1_RD_equivalent_intrinsic_nosmooth_v1':dict(cycles=1,source_samples=31,stop_s=.01,selected_window_ms=[0,10],equivalent_direction='RD',constitutive_model='scalar_direction_equivalent_v1',curve_representation='Intrinsic',
         solver_settings={'SmoothBHCurve':False,'UseNonLinearIterNum':True,'MinIterNum':1,'MaxIterNum':100})}
 PROTOCOLS[LOSS_PROTOCOL] = dict(PROTOCOLS[DEFAULT_PROTOCOL])
+PERIODIC_FINE_PROTOCOL = 'v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1'
+PROTOCOLS[PERIODIC_FINE_PROTOCOL] = dict(PROTOCOLS[DEFAULT_PROTOCOL], cycles=3,
+    source_samples=301, stop_s=.03, selected_window_ms=[20,30])
 
 
 def protocol(name):
@@ -50,7 +53,7 @@ def execution_model_version(measurement):
         return LOSS_MODEL
     if p.get('equivalent_direction'):
         if p.get('curve_representation')=='Intrinsic':
-            return 'V8_2_scalar_RD_equivalent_BH_only_intrinsic'+('_nosmooth' if p['solver_settings']['SmoothBHCurve'] is False else '')+('_fine100' if p['points_per_cycle']==100 else '')+'_v1'
+            return 'V8_2_scalar_RD_equivalent_BH_only_intrinsic'+('_nosmooth' if p['solver_settings']['SmoothBHCurve'] is False else '')+('_cycle3' if p['cycles']==3 else '')+('_fine100' if p['points_per_cycle']==100 else '')+'_v1'
         return 'V8_2_scalar_'+p['equivalent_direction']+'_equivalent_BH_only'+('_stable' if p.get('solver_settings') else '')+'_v1'
     return 'V8_2_object_CS_BH_only_torque_smoothBH_v1' if measurement=='v8_2_cycle1_smooth_bh_v1' else 'V8_2_object_CS_BH_only_torque_v1'
 

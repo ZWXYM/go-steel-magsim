@@ -1,0 +1,110 @@
+{
+  "comparisons": [
+    {
+      "direction": "RD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.91,
+        "halfwidth_deg": 5.0,
+        "theta_0_deg": 3.0
+      }
+    },
+    {
+      "direction": "TD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.91,
+        "halfwidth_deg": 5.0,
+        "theta_0_deg": 3.0
+      }
+    },
+    {
+      "direction": "RD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.87,
+        "halfwidth_deg": 6.0,
+        "theta_0_deg": 4.0
+      }
+    },
+    {
+      "direction": "TD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.87,
+        "halfwidth_deg": 6.0,
+        "theta_0_deg": 4.0
+      }
+    },
+    {
+      "direction": "RD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.84,
+        "halfwidth_deg": 7.0,
+        "theta_0_deg": 5.0
+      }
+    },
+    {
+      "direction": "TD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.1,
+        "f_Goss": 0.84,
+        "halfwidth_deg": 7.0,
+        "theta_0_deg": 5.0
+      }
+    },
+    {
+      "direction": "RD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.0,
+        "f_Goss": 0.79,
+        "halfwidth_deg": 8.0,
+        "theta_0_deg": 6.0
+      }
+    },
+    {
+      "direction": "TD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.0,
+        "f_Goss": 0.79,
+        "halfwidth_deg": 8.0,
+        "theta_0_deg": 6.0
+      }
+    },
+    {
+      "direction": "RD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.075,
+        "f_Goss": 0.8525,
+        "halfwidth_deg": 6.5,
+        "theta_0_deg": 4.5
+      }
+    },
+    {
+      "direction": "TD",
+      "max_abs_delta_T": 0.0,
+      "params": {
+        "Si_content": 3.075,
+        "f_Goss": 0.8525,
+        "halfwidth_deg": 6.5,
+        "theta_0_deg": 4.5
+      }
+    }
+  ],
+  "explicit_extrapolation_marked": true,
+  "model_comparisons": 10,
+  "outer_training_grades_exclude_heldout": true,
+  "source_labels_equal_own_guarded_reference": true,
+  "unsupported_default_rejected": true,
+  "version": "proxy_portability_and_support_checks_v1"
+}

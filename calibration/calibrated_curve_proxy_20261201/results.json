@@ -1,0 +1,790 @@
+{
+  "H_A_per_m": [
+    0.0,
+    0.1,
+    0.2,
+    0.5,
+    1.0,
+    2.0,
+    5.0,
+    10.0,
+    20.0,
+    50.0,
+    100.0,
+    200.0,
+    500.0,
+    800.0,
+    1000.0,
+    1500.0,
+    2000.0,
+    3000.0,
+    5000.0,
+    7500.0,
+    10000.0,
+    15000.0,
+    20000.0,
+    30000.0,
+    40000.0,
+    50000.0
+  ],
+  "automatic_deployment": false,
+  "deployment_model": "ridge_0p1",
+  "deployment_selection": "all-four leave-one-grade-out fixed-method comparison, separated from nested reported metrics",
+  "elapsed_s": 0.10900000005494803,
+  "feature_centered_rank": 3,
+  "feature_matrix": [
+    [
+      0.91,
+      3.0,
+      5.0,
+      3.1
+    ],
+    [
+      0.87,
+      4.0,
+      6.0,
+      3.1
+    ],
+    [
+      0.84,
+      5.0,
+      7.0,
+      3.1
+    ],
+    [
+      0.79,
+      6.0,
+      8.0,
+      3.0
+    ]
+  ],
+  "feature_names": [
+    "f_Goss",
+    "theta_0_deg",
+    "halfwidth_deg",
+    "Si_content"
+  ],
+  "fitted_model_count": 65,
+  "materials": [
+    "B23R075",
+    "B27R090",
+    "B27R095",
+    "B30P105"
+  ],
+  "mean_parameter_prediction": {
+    "curves": {
+      "RD": [
+        0.0,
+        6.475000000000152e-05,
+        0.00025801076493339086,
+        0.001584556474215248,
+        0.006146730492556251,
+        0.023033000763584974,
+        0.11510967930383462,
+        0.5529818582033397,
+        1.4348997812781525,
+        1.7961671956704877,
+        1.8968635897084274,
+        1.9238658276345173,
+        1.9312426858182454,
+        1.934436700365761,
+        1.945825921256636,
+        1.955251723118213,
+        1.9589333163516616,
+        1.963358090979882,
+        1.9666370011472105,
+        1.9697785938008003,
+        1.9729201864543902,
+        1.9792033717615696,
+        1.9854865570687492,
+        1.9980529276831085,
+        2.0106192982974678,
+        2.0231856689118266
+      ],
+      "TD": [
+        0.0,
+        0.00011375000000000058,
+        0.0002299072088526009,
+        0.0005935931894618839,
+        0.0012490196370167814,
+        0.0027402832444383637,
+        0.008592464463307489,
+        0.022489797899456238,
+        0.06251300181233346,
+        0.2744422302301818,
+        0.7036840051253316,
+        1.1986737418486573,
+        1.5646893649273186,
+        1.6575734155688362,
+        1.6972663125930683,
+        1.7428094320934984,
+        1.7871430339458065,
+        1.837291409002757,
+        1.8774219235698155,
+        1.90751197118927,
+        1.923403452369401,
+        1.9338800237097018,
+        1.9422464010822587,
+        1.9555164981127775,
+        1.9680828687271368,
+        1.980649239341496
+      ]
+    },
+    "inside_training_convex_hull": true,
+    "params": {
+      "Si_content": 3.075,
+      "f_Goss": 0.8525,
+      "halfwidth_deg": 6.5,
+      "theta_0_deg": 4.5
+    }
+  },
+  "model_sha256": "f3d4a9c844668d33f676cea2a6d2fa7a3f0dedcfdb38ff3be2151d2b2a78adc0",
+  "new_measurements": 0,
+  "new_native_solves": 0,
+  "node_metric_min_H_A_per_m": 100,
+  "outer_folds": [
+    {
+      "heldout": "B23R075",
+      "outer_target_used_for_selection": false,
+      "outside_training_convex_hull": true,
+      "selected": "ridge_0p1",
+      "selected_error_vs_processed_reference": [
+        {
+          "B1000_error_T": -0.005392520844490711,
+          "B800_error_T": -0.0036523656101312696,
+          "direction": "RD",
+          "mae_T": 0.02027522754422062,
+          "rmse_T": 0.023779008883537234
+        },
+        {
+          "B1000_error_T": 0.011780224734765365,
+          "B800_error_T": 0.011593805562305937,
+          "direction": "TD",
+          "mae_T": 0.01334411735562184,
+          "rmse_T": 0.0150499384786014
+        }
+      ],
+      "selection": [
+        {
+          "folds": [
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.03515305632881098,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.00331709247803543,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.036717901258020956,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.02506268335495579,
+          "method": "mean_control"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.006969285287430739,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.006191886472466324,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.00588176997158355,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.006347647243826871,
+          "method": "ridge_0p1"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.03503965279378405,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.005009033235000216,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.03671711359054873,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.025588599873111,
+          "method": "RBF_fixed"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.03484024768823024,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.003993743148243727,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.0366906352272116,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.025174875354561855,
+          "method": "Matern25_fixed"
+        }
+      ],
+      "training": [
+        "B27R090",
+        "B27R095",
+        "B30P105"
+      ]
+    },
+    {
+      "heldout": "B27R090",
+      "outer_target_used_for_selection": false,
+      "outside_training_convex_hull": true,
+      "selected": "ridge_0p1",
+      "selected_error_vs_processed_reference": [
+        {
+          "B1000_error_T": -0.0016844629891996643,
+          "B800_error_T": -0.007425257261119311,
+          "direction": "RD",
+          "mae_T": 0.017574544330408712,
+          "rmse_T": 0.02045551268736462
+        },
+        {
+          "B1000_error_T": -0.006356314660180384,
+          "B800_error_T": -0.0062563694636046385,
+          "direction": "TD",
+          "mae_T": 0.0065978124227707435,
+          "rmse_T": 0.0074249014361476235
+        }
+      ],
+      "selection": [
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.0479502841783807,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.0054939521229861975,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.0430912965297255,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.03217851094369747,
+          "method": "mean_control"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.00591410010705918,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.006622404088301767,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.007350151948934074,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.006628885381431675,
+          "method": "ridge_0p1"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.04795028415002219,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.00615347410006379,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.04077080492727862,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.03162485439245487,
+          "method": "RBF_fixed"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.04794951301586905,
+              "training": [
+                "B27R095",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.0060480272395830505,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.04068015997200357,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.03155923340915189,
+          "method": "Matern25_fixed"
+        }
+      ],
+      "training": [
+        "B23R075",
+        "B27R095",
+        "B30P105"
+      ]
+    },
+    {
+      "heldout": "B27R095",
+      "outer_target_used_for_selection": false,
+      "outside_training_convex_hull": true,
+      "selected": "ridge_0p1",
+      "selected_error_vs_processed_reference": [
+        {
+          "B1000_error_T": 0.003989862422660417,
+          "B800_error_T": 0.012268328444312138,
+          "direction": "RD",
+          "mae_T": 0.014140649540784297,
+          "rmse_T": 0.016457479651464765
+        },
+        {
+          "B1000_error_T": 0.009015061939942948,
+          "B800_error_T": 0.008865618052207314,
+          "direction": "TD",
+          "mae_T": 0.011690040890806809,
+          "rmse_T": 0.013141638789449041
+        }
+      ],
+      "selection": [
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.0367959206099679,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.01769816029187813,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.05425733001809428,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.03625047030664677,
+          "method": "mean_control"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.00511556228374588,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.0037456803021174052,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.025604669411794206,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.011488637332552497,
+          "method": "ridge_0p1"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.031483397569923154,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.003561225951958949,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.054257330017853635,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.029767317846578576,
+          "method": "RBF_fixed"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.03189130607902503,
+              "training": [
+                "B27R090",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.0055875620098641806,
+              "training": [
+                "B23R075",
+                "B30P105"
+              ]
+            },
+            {
+              "heldout": "B30P105",
+              "rmse_T": 0.05425721350122496,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.030578693863371392,
+          "method": "Matern25_fixed"
+        }
+      ],
+      "training": [
+        "B23R075",
+        "B27R090",
+        "B30P105"
+      ]
+    },
+    {
+      "heldout": "B30P105",
+      "outer_target_used_for_selection": false,
+      "outside_training_convex_hull": true,
+      "selected": "ridge_0p1",
+      "selected_error_vs_processed_reference": [
+        {
+          "B1000_error_T": -0.0007842294692610441,
+          "B800_error_T": 0.009341862445444438,
+          "direction": "RD",
+          "mae_T": 0.009375999349463843,
+          "rmse_T": 0.010491480012018824
+        },
+        {
+          "B1000_error_T": 0.026143160036267377,
+          "B800_error_T": 0.026165859337107467,
+          "direction": "TD",
+          "mae_T": 0.014752475159940534,
+          "rmse_T": 0.016626608014459664
+        }
+      ],
+      "selection": [
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.024149190035888172,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.00524618173783288,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.028846020326670073,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.01941379736679704,
+          "method": "mean_control"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.009132059889379797,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.005999195679677773,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.012079293445096815,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.00907018300471813,
+          "method": "ridge_0p1"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.024143374462592224,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.006271441084850556,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.028807802898122174,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.019740872815188316,
+          "method": "RBF_fixed"
+        },
+        {
+          "folds": [
+            {
+              "heldout": "B23R075",
+              "rmse_T": 0.02408354435048252,
+              "training": [
+                "B27R090",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R090",
+              "rmse_T": 0.00602741673267734,
+              "training": [
+                "B23R075",
+                "B27R095"
+              ]
+            },
+            {
+              "heldout": "B27R095",
+              "rmse_T": 0.028718756670127313,
+              "training": [
+                "B23R075",
+                "B27R090"
+              ]
+            }
+          ],
+          "mean_rmse_T": 0.01960990591776239,
+          "method": "Matern25_fixed"
+        }
+      ],
+      "training": [
+        "B23R075",
+        "B27R090",
+        "B27R095"
+      ]
+    }
+  ],
+  "source_calibration": "cal_8fff23daed9e",
+  "source_report_sha256": "69ddd3ad8507cbbc3ee4ed7de560c22ade806847c2d86e54cf4d2bff09839190",
+  "strict_training_eligible_promoted": false,
+  "summary": [
+    {
+      "cases": 8,
+      "materials": 4,
+      "max_abs_B800_error_T": 0.07678878676330991,
+      "mean_rmse_T": 0.027778511204222173,
+      "method": "mean_control",
+      "statistic": "fixed-method grade exclusion; not method-selected on each outer target"
+    },
+    {
+      "cases": 8,
+      "materials": 4,
+      "max_abs_B800_error_T": 0.026165859337107467,
+      "mean_rmse_T": 0.00860709388406192,
+      "method": "ridge_0p1",
+      "statistic": "fixed-method grade exclusion; not method-selected on each outer target"
+    },
+    {
+      "cases": 8,
+      "materials": 4,
+      "max_abs_B800_error_T": 0.07546178654764346,
+      "mean_rmse_T": 0.024447551982200152,
+      "method": "RBF_fixed",
+      "statistic": "fixed-method grade exclusion; not method-selected on each outer target"
+    },
+    {
+      "cases": 8,
+      "materials": 4,
+      "max_abs_B800_error_T": 0.07494217587115415,
+      "mean_rmse_T": 0.02476923458052987,
+      "method": "Matern25_fixed",
+      "statistic": "fixed-method grade exclusion; not method-selected on each outer target"
+    },
+    {
+      "cases": 8,
+      "materials": 4,
+      "max_abs_B800_error_T": 0.026165859337107467,
+      "mean_rmse_T": 0.00860709388406192,
+      "method": "nested_selected",
+      "statistic": "inner-selected whole-grade exclusion"
+    }
+  ],
+  "validation_scope": "Computational emulation of known calibrated labels; independent experimental performance remains governed by the separate external curve comparisons",
+  "version": "calibrated_anchor_curve_proxy_20261201_v1"
+}

@@ -1,0 +1,43 @@
+{
+  "GPR_alpha": 0.0001,
+  "automatic_deployment": false,
+  "budget": {
+    "max_cpu_threads": 1,
+    "max_wall_seconds": 120,
+    "new_GPU_jobs": 0,
+    "new_native_solves": 0
+  },
+  "curve_targets": 52,
+  "features": [
+    "f_Goss",
+    "theta_0_deg",
+    "halfwidth_deg",
+    "Si_content"
+  ],
+  "inner_split": "leave_one_training_grade_out; fit scaler on training rows only",
+  "kernel_length_scale": 1.0,
+  "kernel_optimizer": null,
+  "label": "known-material V2 corrected curves; computational surrogate targets, not independent experimental measurements",
+  "limitations": [
+    "four nominal/estimated parameter vectors with coupled texture descriptors",
+    "whole-grade folds are not a new independently measured specimen cohort",
+    "legacy 24-row model metrics are a different label contract and are not a directly comparable test"
+  ],
+  "materials": 4,
+  "methods": [
+    "mean_control",
+    "ridge_0p1",
+    "RBF_fixed",
+    "Matern25_fixed"
+  ],
+  "outer_split": "leave_one_entire_grade_out",
+  "output_guard": "existing monotone intrinsic J and Msat prior; same physical H, no axis rescaling",
+  "ridge_alpha": 0.1,
+  "selection_loss": "mean direction-wise node RMSE on H>=100 A/m against the calibrated label",
+  "source_bank_sha256": "3cffed42ece56052a0518983b2d628dad376cbd266adfd224cc7b8b284caae33",
+  "source_calibration": "cal_8fff23daed9e",
+  "source_independence_check": "each known fitted curve has weight one on its own material and zero on all other material references",
+  "source_native_quality": "unchanged; no formal strict-training quality promotion",
+  "source_report_sha256": "69ddd3ad8507cbbc3ee4ed7de560c22ade806847c2d86e54cf4d2bff09839190",
+  "version": "calibrated_anchor_curve_proxy_20261201_v1"
+}

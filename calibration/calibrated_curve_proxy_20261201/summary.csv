@@ -1,0 +1,6 @@
+﻿method,mean_rmse_T,max_abs_B800_error_T,cases,materials,statistic
+mean_control,0.027778511204222173,0.07678878676330991,8,4,fixed-method grade exclusion; not method-selected on each outer target
+ridge_0p1,0.00860709388406192,0.026165859337107467,8,4,fixed-method grade exclusion; not method-selected on each outer target
+RBF_fixed,0.024447551982200152,0.07546178654764346,8,4,fixed-method grade exclusion; not method-selected on each outer target
+Matern25_fixed,0.02476923458052987,0.07494217587115415,8,4,fixed-method grade exclusion; not method-selected on each outer target
+nested_selected,0.00860709388406192,0.026165859337107467,8,4,inner-selected whole-grade exclusion

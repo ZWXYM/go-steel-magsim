@@ -1,0 +1,17 @@
+{
+  "comparisons": [
+    "nested_proxy_grade_exclusion",
+    "V2_material_holdout",
+    "V4_development_material_holdout"
+  ],
+  "field_weighting": "exact piecewise-linear squared error on union of measured/model knots within common H support",
+  "fitting_external_points": false,
+  "frozen_before_external_scores": true,
+  "model_protocol": "calibrated_anchor_curve_proxy_20261201_v1",
+  "specimen_independence_verified": false,
+  "studies": [
+    "B23R075_Li2020_unknown_direction",
+    "B27R090_COMPUMAG_DC"
+  ],
+  "version": "frozen_curve_proxy_external_review_v1"
+}

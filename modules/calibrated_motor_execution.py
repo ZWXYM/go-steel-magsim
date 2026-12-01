@@ -36,8 +36,8 @@ def execution_budget(measurement, preflight_only=False):
         if measurement != LOSS_PROTOCOL:
             raise ValueError('原生无求解预检适用于目录铁损协议')
         return dict(BUDGET, motor_solves=0, wall_seconds=240)
-    points=protocol(measurement)['points_per_cycle']
-    return dict(BUDGET,wall_seconds=1800 if points==100 else BUDGET['wall_seconds'])
+    settings=protocol(measurement)
+    return dict(BUDGET,wall_seconds=1800*settings['cycles'] if settings['points_per_cycle']==100 else BUDGET['wall_seconds'])
 
 def execution_support(measurement, loss=None):
     if measurement == LOSS_PROTOCOL:

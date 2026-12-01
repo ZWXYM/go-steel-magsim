@@ -1,0 +1,30 @@
+{
+  "version": "B30P105_periodic_torque_20261201_v1",
+  "purpose": "One fine-grid three-cycle control for selecting defensible paper torque statistics",
+  "grade": "B30P105",
+  "source_native_import": "calimport_523b65ae3aed",
+  "first_cycle_baseline": "bhexec_f6fb0fc40ef6",
+  "measurement_protocol": "v8_2_cycle3_RD_equivalent_intrinsic_fine100_v1",
+  "new_motor_solves_max": 1,
+  "new_native_imports_max": 0,
+  "max_native_sessions": 1,
+  "cores": 2,
+  "wall_seconds": 5400,
+  "speed_rpm": 3000,
+  "cycles": 3,
+  "time_step_s": 0.0001,
+  "source_points": 301,
+  "selected_window_ms": [
+    20,
+    30
+  ],
+  "periodic_gate": {
+    "max_phase_delta_Nm": 0.1,
+    "mean_relative": 0.02
+  },
+  "constitutive_model": "scalar_RD_equivalent_Intrinsic",
+  "bank_sha256": "3cffed42ece56052a0518983b2d628dad376cbd266adfd224cc7b8b284caae33",
+  "scope": "Torque periodicity only; zero-loss material gives no efficiency claim",
+  "source_fingerprint": "a3f47d8fdcd2321a0874fdb6c2b4d5445715d3b3ccf3bb600846f4eeb2996bb6",
+  "automatic_retry": false
+}
