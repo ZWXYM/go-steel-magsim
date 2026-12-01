@@ -1,0 +1,104 @@
+{
+  "schema": "engineering_result_scope_20261202_v1",
+  "newly_run_native_solves": 0,
+  "B30P105_first_cycle": {
+    "original_four_grade_range_Nm": 0.027743364615296695,
+    "matched_pointwise_0p1ms_mean_difference_Nm": 0.02914656048371045,
+    "window_ms": [
+      0,
+      10
+    ],
+    "speed_rpm": 3000,
+    "matching_input_project_and_AMAT": true,
+    "solver_code_versions_differ": true,
+    "cause_identified": false,
+    "cases": [
+      {
+        "case_id": "bhexec_f6fb0fc40ef6",
+        "stop_ms": 10.0,
+        "step_ms": 0.1,
+        "first_cycle_points": 101,
+        "T_time_mean_Nm": 1.8421908530006377
+      },
+      {
+        "case_id": "bhexec_0df1c044f222",
+        "stop_ms": 30.0,
+        "step_ms": 0.1,
+        "first_cycle_points": 101,
+        "T_time_mean_Nm": 1.8713374134843481
+      },
+      {
+        "case_id": "bhexec_12b333412580",
+        "stop_ms": 30.0,
+        "step_ms": 0.1111111111111111,
+        "first_cycle_points": 91,
+        "T_time_mean_Nm": 1.886669612848136
+      }
+    ]
+  },
+  "external_BH": {
+    "model_ids": {
+      "V2": "cal_8fff23daed9e",
+      "V4": "cal_eeb9d7859b04"
+    },
+    "source_groups": 3,
+    "unique_original_tables": 14,
+    "direction_comparisons": 17,
+    "prior_RMSE_replay_fields": 34,
+    "B27R090_known_TD": {
+      "reference_source": "P21e",
+      "conditions": 5,
+      "original_points": 165,
+      "original_points_covered": 0,
+      "H_length_covered": 0.0
+    },
+    "B27R090_known_RD_lower_RMSE_V2": 6,
+    "B27R090_known_TD_lower_RMSE_V4": 5,
+    "B30P105_Hmax_Bmax_TD_scenario": {
+      "actual_direction": "unspecified",
+      "total_points": 20,
+      "points_in_version_interval": 1,
+      "H_length_coverage": 0.8758069996906598,
+      "max_original_gap_A_per_m": 29939.3836488115,
+      "covered_length_fraction_within_largest_gap": 1.0
+    }
+  },
+  "original_optimizer": {
+    "window_ms": [
+      0,
+      10
+    ],
+    "original_gate_preserved": true,
+    "cases": 4,
+    "official_csvs_replayed": 20,
+    "torque_points": 124,
+    "actual_phase_currents_equal": true,
+    "saved_mesh_setup_blocks_equal": true,
+    "saved_material_permeability_equal": true,
+    "archived_enabled_core_loss_inserts_per_case": 0,
+    "closed_loop_enabled_core_loss_inserts_per_case": 48,
+    "manual_run_cause_identified": false,
+    "results": [
+      {
+        "protocol": "archive",
+        "dataset": "v8_2_bound_archive",
+        "analysis": "opt_f531db7a119d",
+        "torque_change_pct": -0.15884615130190533,
+        "ripple_reduction_pct": 42.20706508277559,
+        "iron_loss_reduction_pct": 2.3981457437837097,
+        "required_ripple_reduction_pct": 30.0,
+        "study_feasible_count": 1
+      },
+      {
+        "protocol": "closed_loop",
+        "dataset": "scan_c15b48c7fcde",
+        "analysis": "opt_22b20aa5f61f",
+        "torque_change_pct": 1.444755471017705,
+        "ripple_reduction_pct": 3.4728866757210795,
+        "iron_loss_reduction_pct": 23.784203259191507,
+        "required_ripple_reduction_pct": 30.0,
+        "study_feasible_count": 0
+      }
+    ]
+  }
+}

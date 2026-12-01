@@ -357,3 +357,5 @@ calibration/B23R075_published_BH_20261124/** -text
 calibration/periodic_torque_20261201/** -text
 calibration/calibrated_curve_proxy_20261201/** -text
 calibration/motor_band_mapping_20261201/** -text
+calibration/engineering_result_scope_20261202/** -text
+docs/engineering_result_scope_20261202.md -text
