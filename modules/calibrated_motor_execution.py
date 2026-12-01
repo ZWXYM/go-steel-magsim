@@ -39,9 +39,12 @@ def execution_budget(measurement, preflight_only=False):
     points=protocol(measurement)['points_per_cycle']
     return dict(BUDGET,wall_seconds=1800 if points==100 else BUDGET['wall_seconds'])
 
-def execution_support(measurement):
+def execution_support(measurement, loss=None):
     if measurement == LOSS_PROTOCOL:
-        return SUPPORT + ('modules/catalog_motor_loss.py', 'modules/material_loss_reference.py')
+        names = SUPPORT + ('modules/catalog_motor_loss.py', 'modules/material_loss_reference.py')
+        if loss and loss.get('reference_version') == 'reviewed_motor_loss_snapshot_v1':
+            return names + ('modules/reviewed_motor_loss.py',)
+        return names
     return SUPPORT
 
 def read(path):return json.loads(Path(path).read_text(encoding='utf8'))
@@ -49,7 +52,7 @@ def read(path):return json.loads(Path(path).read_text(encoding='utf8'))
 def execution_material_name(manifest):
     contract, p = manifest['material_contract'], manifest['requested_protocol']
     if manifest['measurement_protocol'] == LOSS_PROTOCOL:
-        return catalog_material_name(contract)
+        return catalog_material_name(contract, manifest['catalog_loss'])
     if p.get('equivalent_direction'):
         return equivalent_material_name(contract, p['equivalent_direction'], p.get('curve_representation','Normal'))
     return manifest['material_name']
@@ -85,7 +88,7 @@ def verify_inputs(folder,project,*,dispatch=False):
         m['efficiency_enabled'] is not False or m['optimization_ranking_enabled'] is not False or
         m['requested_protocol']!=protocol(m['measurement_protocol']) or m['H_axis']!='physical_A_per_m' or m['H_scale']!=1 or
         set(m['input_hashes'])!={'inputs/motor.aedt','inputs/source_bundle.zip','inputs/material.amat','inputs/material.metadata.json'} or
-        set(m['producer_hashes'])!=set(execution_support(m['measurement_protocol']))):
+        set(m['producer_hashes'])!=set(execution_support(m['measurement_protocol'],m.get('catalog_loss')))):
         raise ValueError('转矩执行身份、固定预算或输入范围不符')
     for name,digest in m['input_hashes'].items():
         path=(folder/name).resolve()
@@ -151,7 +154,7 @@ class CalibratedMotorExecution:
             budget=budget,budget_stop_policy=BUDGET_STOP_POLICY,design='Motor-CAD 2',setup='Setup1',aedt_version='2025.1',aedt_transport=transport,
             efficiency_enabled=False,optimization_ranking_enabled=False,
             input_hashes={p.relative_to(folder).as_posix():sha(p.read_bytes()) for p in inputs.iterdir()},
-            producer_hashes={name:sha((self.project/name).read_bytes()) for name in execution_support(measurement)})
+            producer_hashes={name:sha((self.project/name).read_bytes()) for name in execution_support(measurement,plan.get('catalog_loss'))})
         if measurement == LOSS_PROTOCOL:
             m.update(catalog_loss=plan['catalog_loss'], preflight_only=preflight)
         verify_model(inputs/'motor.aedt',m);write_json(folder/'manifest.json',m)

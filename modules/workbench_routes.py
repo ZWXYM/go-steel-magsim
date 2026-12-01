@@ -41,6 +41,9 @@ from modules.external_bh_intake import ExternalBHIntake, create_external_bh_rout
 from modules.measured_loop_loss import MeasuredLoopLoss, create_measured_loop_routes
 from modules.measured_loop_workbook import MeasuredLoopWorkbook, create_measured_loop_workbook_routes
 from modules.frequency_loss_validation import FrequencyLossValidation, create_frequency_loss_routes
+from modules.loss_model_review import LossModelReview, create_loss_model_review_routes
+from modules.motor_loss_scenarios import MotorLossScenarios, create_motor_loss_scenario_routes
+from modules.motor_loss_basis import MotorLossBasis, create_motor_loss_basis_routes
 from modules.motor_constraint_studies import MotorConstraintStudies,create_constraint_study_routes
 from modules.calibration_regularized import default_eligible
 
@@ -86,6 +89,9 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     bp.register_blueprint(create_measured_loop_routes(MeasuredLoopLoss(data_manager.packages)))
     bp.register_blueprint(create_measured_loop_workbook_routes(MeasuredLoopWorkbook(data_manager.packages)))
     bp.register_blueprint(create_frequency_loss_routes(FrequencyLossValidation(data_manager.packages)))
+    bp.register_blueprint(create_loss_model_review_routes(LossModelReview(data_manager.packages, loss_reference, bh_analysis)))
+    bp.register_blueprint(create_motor_loss_scenario_routes(MotorLossScenarios(bh_execution, data_manager.packages)))
+    bp.register_blueprint(create_motor_loss_basis_routes(MotorLossBasis(bh_execution, data_manager.packages)))
     studies=MotorConstraintStudies(optimization,storage/'optimization_sensitivity')
     bp.register_blueprint(create_constraint_study_routes(studies))
     from modules.motor_study_applications import MotorStudyApplications,create_study_application_routes

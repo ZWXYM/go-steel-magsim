@@ -1,0 +1,110 @@
+{
+  "Maxwell_cumulative": 75,
+  "MuMax_cumulative": 698,
+  "baseline": "bhexec_84a6a610054a",
+  "candidate": "bhexec_a231a5640eb4",
+  "independent_resolve_coefficient_causation_proven": false,
+  "independent_resolve_metrics": [
+    {
+      "baseline": 1.8686568306841242,
+      "candidate": 1.8497165985484112,
+      "difference": -0.018940232135713053,
+      "metric": "T_time_mean_Nm",
+      "relative_difference_pct": -1.013574660938621
+    },
+    {
+      "baseline": 587.0558571357631,
+      "candidate": 581.1056077222789,
+      "difference": -5.95024941348413,
+      "metric": "P_em_time_mean_W",
+      "relative_difference_pct": -1.013574660938621
+    },
+    {
+      "baseline": 1.8689762788800377,
+      "candidate": 1.8506981701002945,
+      "difference": -0.01827810877974323,
+      "metric": "T_original_mean_Nm",
+      "relative_difference_pct": -0.9779743588129497
+    },
+    {
+      "baseline": 27.35275448025592,
+      "candidate": 50.047862873835044,
+      "difference": 22.695108393579122,
+      "metric": "ripple_original_pct",
+      "relative_difference_pct": 82.97193034054821
+    },
+    {
+      "baseline": 23.209534286982883,
+      "candidate": 94.78086498196664,
+      "difference": 71.57133069498376,
+      "metric": "CoreLoss_mean_W",
+      "relative_difference_pct": 308.3703869712056
+    },
+    {
+      "baseline": 49.17506412486481,
+      "candidate": 49.17506412486481,
+      "difference": 0.0,
+      "metric": "StrandedLoss_mean_W",
+      "relative_difference_pct": 0.0
+    },
+    {
+      "baseline": 0.0,
+      "candidate": 0.0,
+      "difference": 0.0,
+      "metric": "SolidLoss_mean_W",
+      "relative_difference_pct": null
+    },
+    {
+      "baseline": 0.4226089281963,
+      "candidate": 1.8227838071216043,
+      "difference": 1.4001748789253043,
+      "metric": "insert_loss_mean_W",
+      "relative_difference_pct": 331.3169186702391
+    },
+    {
+      "baseline": 17.774677944730257,
+      "candidate": 64.71873402875495,
+      "difference": 46.944056084024695,
+      "metric": "Stator_loss_mean_W",
+      "relative_difference_pct": 264.1063665400611
+    },
+    {
+      "baseline": 5.012247414056327,
+      "candidate": 28.23934714609021,
+      "difference": 23.227099732033885,
+      "metric": "Rotor_1_loss_mean_W",
+      "relative_difference_pct": 463.40688743528295
+    }
+  ],
+  "new_field_solves_20261201": 0,
+  "preflight": "bhexec_759443447c85",
+  "real_solve_date": "2026-11-24",
+  "review_and_delivery_date": "2026-12-01",
+  "same_field_metrics": [
+    {
+      "delta_total_from_solved_W": 0.0,
+      "fixed_mean_W": 92.95808117484526,
+      "insert_mean_W": 1.8227838071216051,
+      "model": "solved",
+      "total_mean_W": 94.78086498196687
+    },
+    {
+      "delta_total_from_solved_W": -0.6157452636609975,
+      "fixed_mean_W": 92.95808117484526,
+      "insert_mean_W": 1.2070385434606052,
+      "model": "catalog",
+      "total_mean_W": 94.16511971830587
+    },
+    {
+      "delta_total_from_solved_W": -0.38912505411566656,
+      "fixed_mean_W": 92.95808117484526,
+      "insert_mean_W": 1.43365875300594,
+      "model": "fixed_classical",
+      "total_mean_W": 94.3917399278512
+    }
+  ],
+  "same_field_reweighting_verified": true,
+  "scope": "First electrical cycle, 3000rpm/100Hz, scalar RD-equivalent Intrinsic B-H, engineering loss scenarios",
+  "source_papers_embedded": false,
+  "version": "reviewed_motor_loss_delivery_v1"
+}

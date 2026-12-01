@@ -68,6 +68,23 @@ class MaterialChainTests(unittest.TestCase):
         self.assertEqual(second['excluded_grades'], ['B30P105'])
         self.assertEqual(self.motor.jobs(), [])
 
+    def test_catalog_entry_does_not_reuse_a_more_recent_empirical_loss_scenario(self):
+        from modules.catalog_motor_loss import PROTOCOL as LOSS_PROTOCOL
+        from modules.material_library import sha
+        first = self.initial()
+        base = self.analysis.get(first['records']['analysis_plan']['id'])
+        base.update(measurement_protocol=LOSS_PROTOCOL,catalog_loss=dict(reference_version='four_sample_loss_reference_v1'))
+        candidate = dict(base,id='bhanalysis_eeeeeeeeeeee',created_utc='2099-01-01',
+                         catalog_loss=dict(reference_version='reviewed_motor_loss_snapshot_v1'))
+        saved = dict(preparation=self.prep.records(),native_import=self.native.records(),
+                     analysis_plan=[base,candidate],execution=[])
+        material = dict(self.library.detail(self.cal,self.key),kind='fit')
+        with patch.object(self.library,'detail',return_value=material):
+            actual = self.chain._ensure(self.cal,self.key,2,LOSS_PROTOCOL,saved,sha(self.motor.template.read_bytes()))
+        self.assertEqual(actual['records']['analysis_plan']['id'],base['id'])
+        self.assertNotEqual(actual['records']['analysis_plan']['id'],candidate['id'])
+        self.assertEqual(actual['created'],[])
+
     def test_interrupted_after_preparation_recovers_missing_stages_only(self):
         with patch.object(self.native, 'prepare', side_effect=RuntimeError('CPU interruption')):
             with self.assertRaisesRegex(RuntimeError, 'interruption'): self.chain.ensure(self.data)

@@ -338,3 +338,19 @@ calibration/reference_field_weighted_20261112/** -text
 go_steel_data/output/published_go_loss_checks_v1.json -text
 
 go_steel_data/output/baosteel_special_operating_loss_2020_v1.json -text
+modules/loss_model_review.py -text
+modules/reviewed_motor_loss.py -text
+modules/motor_loss_basis.py -text
+templates/motor_loss_basis.html -text
+tests/test_motor_loss_basis.py -text
+tools/export_motor_loss_components.py -text
+tests/test_export_motor_loss_components.py -text
+modules/motor_loss_scenarios.py -text
+templates/loss_model_review.html -text
+templates/motor_loss_scenarios.html -text
+tests/test_loss_model_review.py -text
+tests/test_motor_loss_scenarios.py -text
+docs/loss_model_scenarios_20261124.md -text
+calibration/loss_external_review_20261124/** -text
+calibration/reviewed_loss_motor_20261124/** -text
+calibration/B23R075_published_BH_20261124/** -text

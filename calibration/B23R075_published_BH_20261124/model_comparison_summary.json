@@ -1,0 +1,328 @@
+{
+  "source": {
+    "conditions": "19 plot readings below the reported 1.91 T measurement limit; image reading estimate ±0.008 T. Values near the boundary can overlap it within reading error. Transformer operating frequency is 50 Hz; B-H measurement frequency unspecified.",
+    "curve_kind": "unspecified",
+    "direction": "unspecified",
+    "direction_and_pairing_declared": false,
+    "excitation": "unspecified",
+    "frequency_hz": null,
+    "manufacturer": null,
+    "method": "Published red curve digitization; original B-H measurement method and direction not stated",
+    "reported_grade": "B23R075",
+    "source_kind": "digitized",
+    "source_reference": "Li, Wang, Li and Guo (2020), Applied Sciences 10(4), 1529, Fig. 3. DOI 10.3390/app10041529",
+    "specimen_id": "Reduced-scale DG-5/0.36 autotransformer core, B23R075 (batch ID not stated)",
+    "temperature_C": null,
+    "thickness_mm": null
+  },
+  "comparison": {
+    "RD": {
+      "B800": {
+        "at_original_point": true,
+        "fit_B_T": 1.9613591254891796,
+        "fit_error_T": 0.051722405187733855,
+        "holdout_B_T": 1.9613591254891796,
+        "holdout_error_T": 0.051722405187733855,
+        "input_B_T": 1.9096367203014457,
+        "secondary_fit_B_T": 1.9613591254891796,
+        "secondary_fit_error_T": 0.051722405187733855,
+        "secondary_holdout_B_T": 1.9613591254891796,
+        "secondary_holdout_error_T": 0.051722405187733855
+      },
+      "H_column": "H_A_per_m",
+      "compared_points": 19,
+      "field_weighted": {
+        "bands": {
+          "common": {
+            "H_range_A_per_m": [
+              1.2,
+              800.0
+            ],
+            "intervals": 18,
+            "largest_original_gap_A_per_m": 200.0,
+            "metrics": {
+              "fit": {
+                "mae_T": 0.08449749793625924,
+                "rmse_T": 0.09034301400923164
+              },
+              "holdout": {
+                "mae_T": 0.10097611587482294,
+                "rmse_T": 0.11620589790242333
+              },
+              "secondary_fit": {
+                "mae_T": 0.08449749793625924,
+                "rmse_T": 0.09034301400923164
+              },
+              "secondary_holdout": {
+                "mae_T": 0.09236045031423513,
+                "rmse_T": 0.10173608942002585
+              }
+            },
+            "span_A_per_m": 798.8
+          },
+          "from_800": {
+            "H_range_A_per_m": null,
+            "intervals": 0,
+            "largest_original_gap_A_per_m": null,
+            "metrics": {
+              "fit": null,
+              "holdout": null,
+              "secondary_fit": null,
+              "secondary_holdout": null
+            },
+            "span_A_per_m": 0.0
+          },
+          "up_to_800": {
+            "H_range_A_per_m": [
+              1.2,
+              800.0
+            ],
+            "intervals": 18,
+            "largest_original_gap_A_per_m": 200.0,
+            "metrics": {
+              "fit": {
+                "mae_T": 0.08449749793625924,
+                "rmse_T": 0.09034301400923164
+              },
+              "holdout": {
+                "mae_T": 0.10097611587482294,
+                "rmse_T": 0.11620589790242333
+              },
+              "secondary_fit": {
+                "mae_T": 0.08449749793625924,
+                "rmse_T": 0.09034301400923164
+              },
+              "secondary_holdout": {
+                "mae_T": 0.09236045031423513,
+                "rmse_T": 0.10173608942002585
+              }
+            },
+            "span_A_per_m": 798.8
+          }
+        },
+        "schema": "linear_H_weighted_curve_error_v1",
+        "split_H_A_per_m": 800.0
+      },
+      "measurement_H_range_A_per_m": [
+        1.2,
+        800.0
+      ],
+      "measurement_points": 19,
+      "metrics": {
+        "fit": {
+          "mae_T": 0.0845046671209673,
+          "rmse_T": 0.10424051532919369
+        },
+        "holdout": {
+          "mae_T": 0.1447918649569244,
+          "rmse_T": 0.16760241459060327
+        },
+        "secondary_fit": {
+          "mae_T": 0.0845046671209673,
+          "rmse_T": 0.10424051532919369
+        },
+        "secondary_holdout": {
+          "mae_T": 0.10505537143036353,
+          "rmse_T": 0.13350347287586398
+        }
+      },
+      "ordinate_column": "B_T",
+      "overlap_H_range_A_per_m": [
+        1.2,
+        800.0
+      ],
+      "source_order": "ascending"
+    },
+    "TD": {
+      "B800": {
+        "at_original_point": true,
+        "fit_B_T": 1.700210300070693,
+        "fit_error_T": -0.20942642023075275,
+        "holdout_B_T": 1.6695347493139532,
+        "holdout_error_T": -0.24010197098749253,
+        "input_B_T": 1.9096367203014457,
+        "secondary_fit_B_T": 1.700210300070693,
+        "secondary_fit_error_T": -0.20942642023075275,
+        "secondary_holdout_B_T": 1.7200932050545477,
+        "secondary_holdout_error_T": -0.18954351524689805
+      },
+      "H_column": "H_A_per_m",
+      "compared_points": 19,
+      "field_weighted": {
+        "bands": {
+          "common": {
+            "H_range_A_per_m": [
+              1.2,
+              800.0
+            ],
+            "intervals": 18,
+            "largest_original_gap_A_per_m": 200.0,
+            "metrics": {
+              "fit": {
+                "mae_T": 0.482619682818507,
+                "rmse_T": 0.5746473066146435
+              },
+              "holdout": {
+                "mae_T": 0.5226676008401544,
+                "rmse_T": 0.6116525624934503
+              },
+              "secondary_fit": {
+                "mae_T": 0.482619682818507,
+                "rmse_T": 0.5746473066146435
+              },
+              "secondary_holdout": {
+                "mae_T": 0.4669852984068514,
+                "rmse_T": 0.5635745313334565
+              }
+            },
+            "span_A_per_m": 798.8
+          },
+          "from_800": {
+            "H_range_A_per_m": null,
+            "intervals": 0,
+            "largest_original_gap_A_per_m": null,
+            "metrics": {
+              "fit": null,
+              "holdout": null,
+              "secondary_fit": null,
+              "secondary_holdout": null
+            },
+            "span_A_per_m": 0.0
+          },
+          "up_to_800": {
+            "H_range_A_per_m": [
+              1.2,
+              800.0
+            ],
+            "intervals": 18,
+            "largest_original_gap_A_per_m": 200.0,
+            "metrics": {
+              "fit": {
+                "mae_T": 0.482619682818507,
+                "rmse_T": 0.5746473066146435
+              },
+              "holdout": {
+                "mae_T": 0.5226676008401544,
+                "rmse_T": 0.6116525624934503
+              },
+              "secondary_fit": {
+                "mae_T": 0.482619682818507,
+                "rmse_T": 0.5746473066146435
+              },
+              "secondary_holdout": {
+                "mae_T": 0.4669852984068514,
+                "rmse_T": 0.5635745313334565
+              }
+            },
+            "span_A_per_m": 798.8
+          }
+        },
+        "schema": "linear_H_weighted_curve_error_v1",
+        "split_H_A_per_m": 800.0
+      },
+      "measurement_H_range_A_per_m": [
+        1.2,
+        800.0
+      ],
+      "measurement_points": 19,
+      "metrics": {
+        "fit": {
+          "mae_T": 0.555192889630436,
+          "rmse_T": 0.7222013629219614
+        },
+        "holdout": {
+          "mae_T": 0.5878109980265525,
+          "rmse_T": 0.7577264602739897
+        },
+        "secondary_fit": {
+          "mae_T": 0.555192889630436,
+          "rmse_T": 0.7222013629219614
+        },
+        "secondary_holdout": {
+          "mae_T": 0.5507637818875883,
+          "rmse_T": 0.7201766096031094
+        }
+      },
+      "ordinate_column": "B_T",
+      "overlap_H_range_A_per_m": [
+        1.2,
+        800.0
+      ],
+      "source_order": "ascending"
+    }
+  },
+  "model": {
+    "calibration_id": "cal_8fff23daed9e",
+    "calibration_version": "fixed_h_nested_transfer_v2",
+    "grade": "B23R075",
+    "models": {
+      "fit": {
+        "effective_bank_sha256": "3cffed42ece56052a0518983b2d628dad376cbd266adfd224cc7b8b284caae33",
+        "evidence_scope": "same_material_fit",
+        "excluded_grades": [],
+        "material_amat_sha256": "ef79c8660dea2949006164c09ad7078cbc6b7ad96af05e447b7ec2eac8c442ef",
+        "material_key": "fit:B23R075",
+        "training_grades": [
+          "B23R075",
+          "B27R090",
+          "B27R095",
+          "B30P105"
+        ]
+      },
+      "holdout": {
+        "effective_bank_sha256": "892a0d95694530248703dc66ab68f77dd3d59131f525da4b94d2508af344858a",
+        "evidence_scope": "whole_material_exclusion",
+        "excluded_grades": [
+          "B23R075"
+        ],
+        "material_amat_sha256": "fcff777d83a554e9a50edd9313e68d4a3581218cae88acc24217d6ee1b6f9e59",
+        "material_key": "holdout:B23R075",
+        "training_grades": [
+          "B27R090",
+          "B27R095",
+          "B30P105"
+        ]
+      }
+    },
+    "parent_bank_sha256": "3cffed42ece56052a0518983b2d628dad376cbd266adfd224cc7b8b284caae33",
+    "source_report_sha256": "69ddd3ad8507cbbc3ee4ed7de560c22ade806847c2d86e54cf4d2bff09839190"
+  },
+  "comparison_model": {
+    "calibration_id": "cal_eeb9d7859b04",
+    "calibration_version": "fixed_h_reference_dominant_transfer_v4",
+    "grade": "B23R075",
+    "models": {
+      "fit": {
+        "effective_bank_sha256": "9d5b37f20e4c5cc34a2e8b9a967128e17565ac14efd86f45668975c66247151e",
+        "evidence_scope": "same_material_fit",
+        "excluded_grades": [],
+        "material_amat_sha256": "3093eb0f3a851c367ce23e349109f4b9f4a77f4975e66fcaca25c21bcfab41f5",
+        "material_key": "fit:B23R075",
+        "training_grades": [
+          "B23R075",
+          "B27R090",
+          "B27R095",
+          "B30P105"
+        ]
+      },
+      "holdout": {
+        "effective_bank_sha256": "9331d24dc7b92e340370981eed9cf2c88a4f180d05768f9b40070836116c7192",
+        "evidence_scope": "whole_material_exclusion",
+        "excluded_grades": [
+          "B23R075"
+        ],
+        "material_amat_sha256": "a6be5785a62a43cb5631b1ccd2fbad197a28c75f1c812c45416bbe95867140f7",
+        "material_key": "holdout:B23R075",
+        "training_grades": [
+          "B27R090",
+          "B27R095",
+          "B30P105"
+        ]
+      }
+    },
+    "parent_bank_sha256": "9d5b37f20e4c5cc34a2e8b9a967128e17565ac14efd86f45668975c66247151e",
+    "source_report_sha256": "a66dcf4abbc7d45ff6b25400b4ccaef89e3d5d5b56e9e8c8d28a626a1c51f293"
+  },
+  "independent_H_integral_checks": 16,
+  "new_native_solves": 0
+}

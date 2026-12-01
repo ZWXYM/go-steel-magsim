@@ -1,0 +1,25 @@
+{
+  "method": "decimal_arithmetic_from_original_198_expression_official_CSV",
+  "models": [
+    {
+      "fixed_mean_W": "92.95808117484514388504005366",
+      "insert_mean_W": "1.207038543460604091600662433",
+      "model": "catalog",
+      "official_points": 101
+    },
+    {
+      "fixed_mean_W": "92.95808117484514388504005366",
+      "insert_mean_W": "1.433658753005938777393343468",
+      "model": "fixed_classical",
+      "official_points": 101
+    },
+    {
+      "fixed_mean_W": "92.95808117484514388504005366",
+      "insert_mean_W": "1.82278380712160368912914646",
+      "model": "solved",
+      "official_points": 101
+    }
+  ],
+  "points_per_model": 101,
+  "source_csv_sha256": "5cc551e3fdc1370e28e3059b286c5ee5752f23d3e34323493d3809cdedb212a3"
+}

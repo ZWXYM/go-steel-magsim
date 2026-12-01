@@ -3,14 +3,18 @@ const BHA={generation:0,referenceGeneration:0,plan:null,references:[],selectedEx
 const bha$=id=>document.getElementById(id);
 const bhaText=(tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node};
 async function bhaAPI(url,body){const response=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||'读取失败');return data}
+function bhaLossSource(source){
+ const origin=source.reference_version==='reviewed_motor_loss_snapshot_v1'?'公开多频实测拟合 · '+(source.coefficient_model==='fixed_classical'?'固定 Kc':'三项非负'):'厂家典型值';
+ return `${source.grade} ${origin}，${source.source_frequencies_Hz.join('、')} Hz → ${source.operating_electrical_frequency_Hz} Hz 工程方案`;
+}
 function bhaRenderPlan(plan){
  BHA.plan=plan;const labels={awaiting_native_material_import:'计划已保存，等待原生材料导入',ready_for_model_preparation:'原生导入通过，可准备分析工程',model_snapshot_ready_not_submitted:'分析工程已复制，执行状态见下方'};
  bha$('planStatus').textContent=plan.id+' · '+(labels[plan.status]||plan.status);const dl=bha$('identity');dl.replaceChildren();
  for(const [label,value] of [['材料',plan.material_name],['导入记录',plan.native_import_id],['训练样品',plan.training_grades.join('、')],['排除样品',plan.excluded_grades.join('、')||'无'],['磁场轴','物理 H / A·m⁻¹，H_scale=1'],['材料求解结果','见下方独立执行任务；既有参考单独显示']])dl.append(bhaText('dt',label),bhaText('dd',value));
- if(plan.catalog_loss){const loss=plan.catalog_loss;dl.append(bhaText('dt','损耗来源'),bhaText('dd',`${loss.grade} 厂家典型值，${loss.source_frequencies_Hz.join('、')} Hz → ${loss.operating_electrical_frequency_Hz} Hz 工程估计`))}
+ if(plan.catalog_loss)dl.append(bhaText('dt','损耗来源'),bhaText('dd',bhaLossSource(plan.catalog_loss)));
  bha$('prepareModel').disabled=Boolean(BHA.modelPending)||plan.status!=='ready_for_model_preparation';bha$('planBundle').href='/api/workbench/calibrated-motor/analysis-plans/'+plan.id+'/bundle';
  const p=plan.requested_protocol;bha$('protocol').textContent=`计划：${p.speed_rpm} rpm · ${p.cycles}周期 · ${p.source_samples}点${Number.isFinite(p.requested_time_step_s)?' · 时间步 '+(p.requested_time_step_s*1000).toPrecision(4)+' ms':''} · 取${p.selected_window_ms.join('–')} ms。实际配置应用与求解状态见独立执行记录。${p.solver_settings?.SmoothBHCurve?' 本计划为独立B-H平滑诊断，原材料节点保留，内部插值不同。':''}`;
- bha$('provenance').textContent=JSON.stringify({parent_bank_sha256:plan.parent_bank_sha256,effective_bank_sha256:plan.effective_bank_sha256,measurement_protocol:plan.measurement_protocol,requested_protocol:plan.requested_protocol,result_available:plan.result_available,efficiency_enabled:plan.efficiency_enabled,optimization_ranking_enabled:plan.optimization_ranking_enabled,input_hashes:plan.input_hashes},null,2);
+ bha$('provenance').textContent=JSON.stringify({parent_bank_sha256:plan.parent_bank_sha256,effective_bank_sha256:plan.effective_bank_sha256,measurement_protocol:plan.measurement_protocol,requested_protocol:plan.requested_protocol,result_available:plan.result_available,efficiency_enabled:plan.efficiency_enabled,optimization_ranking_enabled:plan.optimization_ranking_enabled,input_hashes:plan.input_hashes,loss_model:plan.catalog_loss},null,2);
 }
 async function bhaLoadPlan(){const generation=++BHA.generation;bha$('planError').textContent='';try{const plan=await bhaAPI('/api/workbench/calibrated-motor/analysis-plans/'+document.body.dataset.artifact);if(generation===BHA.generation){bhaRenderPlan(plan);bhaLoadExecutions()}}catch(error){if(generation===BHA.generation){bha$('planError').textContent=error.message;bha$('prepareModel').disabled=true;bha$('prepareExecution').disabled=true}}}
 async function bhaPrepareModel(){
@@ -66,7 +70,8 @@ function bhaRenderLosses(record){
  const saved=record.result,loss=saved.loss_estimate_metrics,panel=bha$('lossPanel');
  panel.hidden=!loss;if(!loss)return;
  const source=saved.catalog_loss,stats=bha$('lossMetrics');stats.replaceChildren();
- bha$('lossScope').textContent=`${source.grade} 厂家典型值 ${source.source_frequencies_Hz.join('、')} Hz，按 ${source.operating_electrical_frequency_Hz} Hz 工况估算。下列均值按 0–10 ms 原始点作时间积分。`;
+ if(bha$('lossTitle'))bha$('lossTitle').textContent=source.reference_version==='reviewed_motor_loss_snapshot_v1'?'公开实测系数电机方案':'厂家目录铁损工程估计';
+ bha$('lossScope').textContent=bhaLossSource(source)+'。下列均值按 0–10 ms 原始点作时间积分。';
  const entries=[['总铁损',loss.time_weighted_mean_W.CoreLoss],['绞线铜损',loss.time_weighted_mean_W.StrandedLoss],['实体损耗',loss.time_weighted_mean_W.SolidLoss]];
  const breakdown=loss.core_loss_breakdown;
  if(breakdown?.closure_passed)entries.push(['48 插片铁损',breakdown.insert_mean_W]);
@@ -87,6 +92,8 @@ function bhaActual(record){
  bhaPlot(m,'actualTorque');bhaRenderLosses(record);const links=bha$('actualLinks');links.replaceChildren();
  for(const [label,path] of [['原转矩CSV','case/reports/Torque Plots.csv'],['转矩汇总CSV','summary.csv'],['结果JSON','result.json']]){const link=bhaText('a',label);link.href='/api/workbench/calibrated-motor/executions/'+record.id+'/files/'+path;links.append(link)}
  if(saved.constitutive_model==='scalar_direction_equivalent_v1')for(const [label,path] of [['实际求解材料AMAT','actual_material.amat'],['实际B-H节点CSV','actual_material_BH.csv'],['实际材料来源JSON','actual_material.metadata.json']]){const link=bhaText('a',label);link.href='/api/workbench/calibrated-motor/executions/'+record.id+'/files/'+path;links.append(link)}
+ if(record.catalog_loss){const link=bhaText('a','与其他损耗方案对照');link.href='/motor-loss-scenarios?candidate='+record.id;links.append(link)}
+ if(record.catalog_loss){const link=bhaText('a','同场损耗系数对照');link.href='/motor-loss-basis?source='+record.id;links.append(link)}
  const review=bhaText('button','查看异常与求解记录');review.onclick=()=>bhaLoadReview(record.id);links.append(review);
  const markdown=bhaText('a','下载检查摘要');markdown.href='/api/workbench/calibrated-motor/executions/'+record.id+'/review.md';links.append(markdown);
  if(fixedURL){const permalink=bhaText('a','本条结果链接');permalink.href=fixedURL;links.append(permalink)}
@@ -117,13 +124,13 @@ async function bhaLoadExecutions(){
  bhaExecutionControls();
  const labels={prepared:'已冻结，尚未执行',prepared_source_changed:'执行程序已更新，保留此记录',starting:'正在启动',running:'正在分析',completed:'官方结果已整理',completed_after_budget:'超预算完成，需检查',validated_not_solved:'原生预检通过 · 0 次求解',failed:'失败，现场保留',needs_attention:'需检查现场，不自动重试',invalid:'文件核验失败'};
  for(const r of rows){const row=document.createElement('p');row.append(bhaText('span',r.id+' · '+(labels[r.status]||r.status)+(r.phase?' · '+r.phase:'')+' '));if(r.error)row.append(bhaText('span',r.error,'error'));if(Number.isInteger(r.budget?.wall_seconds)&&r.budget.wall_seconds>0)row.append(bhaText('span',` 单案预算 ${r.budget.wall_seconds} 秒${!r.preflight_only&&Number.isInteger(r.requested_protocol?.source_samples)?' · '+r.requested_protocol.source_samples+'个官方点':''} `,'muted'));
- if(r.status==='prepared'){const start=bhaText('button',r.preflight_only?'运行原生预检':r.catalog_loss?'执行一次目录铁损估计':'执行一次转矩分析');start.disabled=!canStart||Boolean(BHA.executionBusy);BHA.executionStartButtons.push(start);start.onclick=()=>bhaExecutionAction('/api/workbench/calibrated-motor/executions/'+r.id+'/start',{});row.append(start)}
+ if(r.status==='prepared'){const start=bhaText('button',r.preflight_only?'运行原生预检':r.catalog_loss?'执行一次损耗工程方案':'执行一次转矩分析');start.disabled=!canStart||Boolean(BHA.executionBusy);BHA.executionStartButtons.push(start);start.onclick=()=>bhaExecutionAction('/api/workbench/calibrated-motor/executions/'+r.id+'/start',{});row.append(start)}
  if(r.status!=='invalid'){const pack=bhaText('a','下载执行包');pack.href='/api/workbench/calibrated-motor/executions/'+r.id+'/bundle';row.append(pack)}
  const recordURL=bhaRecordURL(r.id);if(recordURL){const fixed=bhaText('a','本条记录链接');fixed.href=recordURL;row.append(fixed)}
  if(r.result_available){const view=bhaText('button',r.catalog_loss?'查看转矩与损耗':'查看本材料转矩');view.onclick=()=>bhaActual(r);row.append(view)}out.append(row)}
  if(!rows.length)out.append(bhaText('p','当前计划没有执行任务；需先完成原生材料导入与分析工程准备。','muted'));
  const completedRows=rows.filter(r=>r.result_available),available=BHA.selectedExecution?completedRows.find(r=>r.id===BHA.selectedExecution):completedRows[0];
- if(available){bha$('planNotice').textContent=available.result.metrics.torque_numerical_acceptance===false?'本材料任务已完成，但原转矩数值判据未通过。原曲线完整保留，效率和最终排名保持禁用。':available.catalog_loss?'本案已保存官方转矩和目录铁损工程估计。':'本材料已有独立执行任务的官方转矩结果。仅整理转矩，效率和最终优化排名保持禁用。';bhaActual(available)}
+ if(available){bha$('planNotice').textContent=available.result.metrics.torque_numerical_acceptance===false?'本材料任务已完成，但原转矩数值判据未通过。原曲线完整保留，效率和最终排名保持禁用。':available.catalog_loss?'本案已保存官方转矩与损耗工程方案结果。':'本材料已有独立执行任务的官方转矩结果。仅整理转矩，效率和最终优化排名保持禁用。';bhaActual(available)}
  else{BHA.actualExecution=null;BHA.actualSignature=null;BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=true;bha$('actualPanel').hidden=true;bha$('planNotice').textContent=BHA.selectedExecution?'所选执行 '+BHA.selectedExecution+' 暂无可读结果；保留选择，请刷新或从执行记录选择其他结果。':rows.some(r=>r.status==='starting'||r.status==='running')?'本材料的独立转矩任务正在执行，请查看下方状态；效率和最终排名保持禁用。':rows.some(r=>r.status==='prepared')?'本材料的转矩任务已准备，等待手动开始；当前尚无可用转矩结果。':rows.some(r=>r.status==='failed'||r.status==='needs_attention')?'本材料暂无可用转矩结果；请检查下方失败或待处理记录，现场保留，不自动重试。':'当前校准材料尚无可用电机转矩结果。完成原生导入和分析工程准备后，可手动执行；本页不自动启动求解。'}
  if(rows.some(r=>r.status==='starting'||r.status==='running'))BHA.executionTimer=setTimeout(bhaLoadExecutions,3000);
 }

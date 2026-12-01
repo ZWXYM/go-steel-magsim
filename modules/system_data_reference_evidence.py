@@ -17,6 +17,8 @@ REFERENCE_PACKS = {
                                       {'frequency_loss_validation_v1', 'frequency_loss_validation_v2',
                                        'frequency_loss_validation_v3_cycles', 'frequency_loss_validation_v4_shared_B_fit'},
                                       'original/loss_table.csv'),
+    'loss_model_review.zip': ('loss_coefficient_review', 'loss_model_review.json',
+                              {'loss_model_external_review_v1'}, 'original/loss_table.csv'),
 }
 
 
@@ -71,6 +73,13 @@ def collect_reference_package(store, item):
                     raise ValueError('原表声明的哈希、路径或字节数与归档文件不同')
                 originals[path] = dict(sha256=meta['sha256'], bytes=meta['bytes'])
             derived = {}
+            if report['version'] == 'loss_model_external_review_v1':
+                fit = report['source_fit']
+                if (not PACK_ID.fullmatch(fit['id']) or manifest['source/frequency_fit.zip'] != fit['sha256']
+                        or manifest['source/catalog_reference.json'] != report['catalog_snapshot_sha256']
+                        or report['observations_used_for_fitting'] is not False):
+                    raise ValueError('损耗复核的已保存系数与来源绑定不符')
+                derived = dict(derivation='frozen_loss_coefficients_external_table', source_fit=fit)
             if report['version'] == 'frequency_loss_validation_v3_cycles':
                 cycles = report['cycle_series']['cycles']
                 if not 3 <= len(cycles) <= MAX_REFERENCE_PACKS or len({row['id'] for row in cycles}) != len(cycles):

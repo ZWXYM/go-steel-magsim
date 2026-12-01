@@ -1,0 +1,14 @@
+﻿frequency_Hz,peak_B_T,specific_loss_W_per_kg,sample_label,direction,table_variant,configuration,page,source_table_row
+50,0.1,0.0041,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,1
+50,0.2,0.0158,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,2
+50,0.3,0.0349,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,3
+50,0.4,0.0609,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,4
+50,0.5,0.0924,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,5
+50,0.6,0.1298,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,6
+50,1.5,0.7698,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,7
+50,1.6,0.888,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,8
+50,1.7,1.0517,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,9
+50,1.75,1.1923,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,10
+50,1.8,1.4026,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,11
+50,1.85,1.6885,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,12
+50,1.9,1.9739,Kong et al. 2018 Table 1 B30P105 before_annealing,unspecified,before_annealing,"Epstein frame, 24–30°C",19,13

@@ -49,6 +49,7 @@
         {% for key, fit in report.shared_B_fit.fits.items() %}<tr><th scope="row">{{ '固定 Kc' if key == 'fixed_classical' else '三项非负拟合' }}</th><td>{{ number(fit.coefficients_mass.Kh) }}</td><td>{{ number(fit.coefficients_mass.Kc) }}</td><td>{{ number(fit.coefficients_mass.Ke) }}</td><td>{{ number(fit.mean_absolute_relative_pct) }}%</td></tr>{% endfor %}
       </tbody></table></div>
       <p class="muted">单位 {{ report.shared_B_fit.coefficient_units | dictsort | map('join', ' ') | join('，') }}。</p>
+      {% if source.reported_grade %}<p><a href="/frequency-loss-validation/{{ record.id }}/review">用另一份测量表复核这些系数</a></p>{% endif %}
       <div class="table-wrap"><table><thead><tr><th>拟合方式</th><th>采用的 B 峰值（T）</th><th>留出原值（W/kg）</th><th>共用系数计算（W/kg）</th><th>相对误差</th></tr></thead><tbody>
         {% for key, fit in report.shared_B_fit.fits.items() %}{% for point in fit.holdout_points %}<tr><th scope="row">{{ '固定 Kc' if key == 'fixed_classical' else '三项非负拟合' }}</th><td>{{ number(point.used_B_T) }}</td><td>{{ number(point.observed_W_kg) }}</td><td>{{ number(point.predicted_W_kg) }}</td><td>{{ number(point.relative_error_pct) }}%</td></tr>{% endfor %}{% endfor %}
       </tbody></table></div>

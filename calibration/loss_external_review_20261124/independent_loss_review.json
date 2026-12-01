@@ -1,0 +1,145 @@
+{
+  "source": {
+    "source_reference": "孔庆奕等，2018，大型电力变压器电工钢片磁特性研究，表1，第19页。https://doi.org/10.12067/ATEEE1712034",
+    "source_kind": "published_measurement",
+    "reported_grade": "B30P105",
+    "direction": "unspecified",
+    "method": "Epstein frame",
+    "conditions": "50 Hz, 24–30°C; published B uncertainty 0.5%, loss uncertainty 1%, coverage factor not specified",
+    "source_pdf_sha256": "730a35fdf29fbede50005482c1cafff4138dd4b2ee490cf921bf6534af7e8f5c",
+    "source_pdf_page": 3,
+    "printed_page": 19
+  },
+  "original_table_rows": 13,
+  "manual_cells_verified": 52,
+  "summary": {
+    "before_annealing": {
+      "saved_catalog": {
+        "points": 8,
+        "mean_absolute_relative_pct": 6.316116493466933,
+        "max_absolute_relative_pct": 12.647836668443201,
+        "mean_absolute_W_kg": 0.011128964355679703
+      },
+      "three_terms": {
+        "points": 8,
+        "mean_absolute_relative_pct": 9.606124443947412,
+        "max_absolute_relative_pct": 21.243485101699335,
+        "mean_absolute_W_kg": 0.015396060561496373
+      },
+      "fixed_classical": {
+        "points": 8,
+        "mean_absolute_relative_pct": 21.95689997230368,
+        "max_absolute_relative_pct": 39.33856383561714,
+        "mean_absolute_W_kg": 0.04653883163642004
+      }
+    },
+    "after_annealing": {
+      "saved_catalog": {
+        "points": 8,
+        "mean_absolute_relative_pct": 4.201686637680116,
+        "max_absolute_relative_pct": 7.9890546240934945,
+        "mean_absolute_W_kg": 0.01308858245007041
+      },
+      "three_terms": {
+        "points": 8,
+        "mean_absolute_relative_pct": 14.573860204248824,
+        "max_absolute_relative_pct": 27.70980430712331,
+        "mean_absolute_W_kg": 0.027640113081621752
+      },
+      "fixed_classical": {
+        "points": 8,
+        "mean_absolute_relative_pct": 28.412673857626874,
+        "max_absolute_relative_pct": 46.76995390685006,
+        "mean_absolute_W_kg": 0.06715133163642006
+      }
+    }
+  },
+  "published_changes": [
+    {
+      "B_T": 0.1,
+      "published_change_pct": -4.88,
+      "recalculated_change_pct": -4.87804878048782,
+      "absolute_difference_pctpt": 0.0019512195121800247
+    },
+    {
+      "B_T": 0.2,
+      "published_change_pct": -5.06,
+      "recalculated_change_pct": -5.063291139240523,
+      "absolute_difference_pctpt": 0.0032911392405230444
+    },
+    {
+      "B_T": 0.3,
+      "published_change_pct": -4.87,
+      "recalculated_change_pct": -4.871060171919773,
+      "absolute_difference_pctpt": 0.001060171919772479
+    },
+    {
+      "B_T": 0.4,
+      "published_change_pct": -4.76,
+      "recalculated_change_pct": -4.761904761904756,
+      "absolute_difference_pctpt": 0.0019047619047558584
+    },
+    {
+      "B_T": 0.5,
+      "published_change_pct": -4.76,
+      "recalculated_change_pct": -4.761904761904767,
+      "absolute_difference_pctpt": 0.0019047619047674047
+    },
+    {
+      "B_T": 0.6,
+      "published_change_pct": -4.85,
+      "recalculated_change_pct": -4.853620955315874,
+      "absolute_difference_pctpt": 0.0036209553158741414
+    },
+    {
+      "B_T": 1.5,
+      "published_change_pct": -4.39,
+      "recalculated_change_pct": -4.390750844375169,
+      "absolute_difference_pctpt": 0.0007508443751689242
+    },
+    {
+      "B_T": 1.6,
+      "published_change_pct": -4.79,
+      "recalculated_change_pct": -4.786036036036034,
+      "absolute_difference_pctpt": 0.003963963963966144
+    },
+    {
+      "B_T": 1.7,
+      "published_change_pct": -6.89,
+      "recalculated_change_pct": -6.8936008367405215,
+      "absolute_difference_pctpt": 0.0036008367405218067
+    },
+    {
+      "B_T": 1.75,
+      "published_change_pct": -10.28,
+      "recalculated_change_pct": -10.282646984819245,
+      "absolute_difference_pctpt": 0.0026469848192451906
+    },
+    {
+      "B_T": 1.8,
+      "published_change_pct": -14.02,
+      "recalculated_change_pct": -14.02395551119351,
+      "absolute_difference_pctpt": 0.0039555111935101195
+    },
+    {
+      "B_T": 1.85,
+      "published_change_pct": -16.12,
+      "recalculated_change_pct": -16.120817293455737,
+      "absolute_difference_pctpt": 0.0008172934557357792
+    },
+    {
+      "B_T": 1.9,
+      "published_change_pct": -11.65,
+      "recalculated_change_pct": -11.652059374841684,
+      "absolute_difference_pctpt": 0.0020593748416839475
+    }
+  ],
+  "model_point_checks": 78,
+  "model_source": "10.1063/5.0020789; prior 100 Hz holdout model, frozen 2026-11-17",
+  "B_support_T": [
+    0.2,
+    1.7
+  ],
+  "test_frequency_Hz": 50,
+  "new_native_solves": 0
+}

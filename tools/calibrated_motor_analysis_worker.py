@@ -262,6 +262,9 @@ def execute(app,project,m,folder,deadline,phase):
         result.update(catalog_loss=m['catalog_loss'], catalog_loss_native_scope=configuration['catalog_loss_native_scope'],
                       loss_estimate_metrics=losses, source_scope='catalog_loss_engineering_motor_estimate',
                       model_scope='Scalar RD-equivalent B-H with catalog loss estimates at the saved operating point.')
+        if m['catalog_loss'].get('reference_version') == 'reviewed_motor_loss_snapshot_v1':
+            result.update(source_scope='reviewed_loss_engineering_motor_estimate',
+                          model_scope='Scalar RD-equivalent B-H with frozen published multi-frequency loss coefficients at the saved operating point.')
     write_json(folder/'result.json',result)
     names=['execution_id','material_name','measurement_protocol','T_avg_Nm','T_min_Nm','T_max_Nm','K_T_ripple_pct','torque_csv_sha256']
     summary = {key:(result[key] if key in result else metrics[key]) for key in names}

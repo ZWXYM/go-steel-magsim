@@ -206,35 +206,40 @@ def _peak_matching(table, raw_tolerance):
                 maximum_abs_deviation_T=maximum)
 
 
+def read_series_source(form, table):
+    identity = table['identity']
+    fields = ('source_reference', 'specimen_id', 'reported_grade', 'method', 'conditions')
+    source = {field: form.get(field, '').strip() or None for field in fields}
+    source_kind = form.get('source_kind', 'unspecified')
+    direction = form.get('direction', 'unspecified')
+    if not source['source_reference'] or any(len(value or '') > 1200 for value in source.values()):
+        raise ValueError('请填写表格来源或测量编号，文本字段最多 1200 字')
+    if source_kind not in SOURCE_KINDS or direction not in DIRECTION_LABELS:
+        raise ValueError('来源类别或测量方向无效')
+    if form.get('one_series') != 'yes':
+        raise ValueError('请确认原表只含一个试样、一个方向和一个统计版本')
+    if 'sample_label' in identity:
+        if source['specimen_id'] not in (None, identity['sample_label']):
+            raise ValueError('填写的试样与表内 sample_label 不同')
+        source['specimen_id'] = identity['sample_label']
+    if not source['specimen_id']:
+        raise ValueError('请填写原试样标识，或提供表内 sample_label')
+    if 'direction' in identity:
+        if identity['direction'] not in DIRECTION_LABELS or direction not in ('unspecified', identity['direction']):
+            raise ValueError('填写的方向与表内 direction 不符，或表内方向无效')
+        direction = identity['direction']
+    return dict(source, source_kind=source_kind, direction=direction, input_table_identity=identity)
+
+
 class FrequencyLossValidation:
     def __init__(self, packages):
         self.packages = packages
 
     def save(self, form, filename, blob, *, cycle_series=None, cycle_files=None):
         table = read_frequency_table(blob)
-        identity = table['identity']
         matching = _peak_matching(table, form.get('peak_tolerance_T', '').strip())
-        fields = ('source_reference', 'specimen_id', 'reported_grade', 'method', 'conditions')
-        source = {field: form.get(field, '').strip() or None for field in fields}
-        source_kind = form.get('source_kind', 'unspecified')
-        direction = form.get('direction', 'unspecified')
-        if not source['source_reference'] or any(len(value or '') > 1200 for value in source.values()):
-            raise ValueError('请填写表格来源或测量编号，文本字段最多 1200 字')
-        if source_kind not in SOURCE_KINDS or direction not in DIRECTION_LABELS:
-            raise ValueError('来源类别或测量方向无效')
-        if form.get('one_series') != 'yes':
-            raise ValueError('请确认原表只含一个试样、一个方向和一个统计版本')
-        if 'sample_label' in identity:
-            if source['specimen_id'] not in (None, identity['sample_label']):
-                raise ValueError('填写的试样与表内 sample_label 不同')
-            source['specimen_id'] = identity['sample_label']
-        if not source['specimen_id']:
-            raise ValueError('请填写原试样标识，或提供表内 sample_label')
-        if 'direction' in identity:
-            if identity['direction'] not in DIRECTION_LABELS or direction not in ('unspecified', identity['direction']):
-                raise ValueError('填写的方向与表内 direction 不符，或表内方向无效')
-            direction = identity['direction']
-        source.update(source_kind=source_kind, direction=direction, input_table_identity=identity)
+        source = read_series_source(form, table)
+        source_kind = source['source_kind']
         holdout = _positive(form.get('holdout_frequency_Hz'), '留出频率')
         evaluations = evaluate_frequency_holdout(table, holdout)
         rows = [dict(row, role='holdout' if row['frequency_Hz'] == holdout else 'training') for row in table['rows']]

@@ -46,8 +46,9 @@ def execution_material_exports(record, folder):
     catalog = record.get('catalog_loss')
     if catalog:
         transport = verify_catalog_material(text, contract, catalog)
-        name = catalog_material_name(contract)
-        loss_description = 'Manufacturer catalog engineering loss estimate.'
+        name = catalog_material_name(contract,catalog)
+        reviewed = catalog.get('reference_version') == 'reviewed_motor_loss_snapshot_v1'
+        loss_description = 'Reviewed published empirical loss law.' if reviewed else 'Manufacturer catalog engineering loss estimate.'
     else:
         transport = verify_saved_equivalent_material(text, contract, direction,representation)
         name = equivalent_material_name(contract, direction,representation)
@@ -119,4 +120,8 @@ def execution_material_exports(record, folder):
                         catalog_loss=catalog, coefficients_saved=transport['coefficients_saved'],
                         native_loss_scope=saved['catalog_loss_native_scope'],
                         scope='Saved scalar RD-equivalent material and engineering loss coefficients estimated from the manufacturer catalog.')
+        if reviewed:
+            metadata.update(status='engineering_direction_equivalent_reviewed_loss',
+                            core_loss_status='published_empirical_loss_candidate',
+                            scope='Saved scalar RD-equivalent material with a frozen, externally reviewed published loss fit. Sheet and local waveform correspondence remain unverified.')
     return dict(zip(FILES, (amat, (json.dumps(metadata, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)+'\n').encode('utf8'), curve)))

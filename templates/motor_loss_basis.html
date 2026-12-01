@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同场损耗系数对照</title><link rel="stylesheet" href="/static/css/material_measurement.css"></head>
+<body>
+<header><h1>同场损耗系数对照</h1><nav aria-label="系统导航"><a href="/system">系统首页</a><a href="/motor-loss-scenarios">完整重算对照</a><a href="/material-loss-reference">材料损耗资料</a><a href="/system-data">系统数据与下载</a></nav></header>
+<main>
+{% macro number(value) %}{{ '%.8g' | format(value) if value is not none else '—' }}{% endmacro %}
+{% if report is defined %}
+<section>
+  <h2>{{ report.grade }} · {{ report.source_execution }}</h2>
+  <p>沿用 {{ report.time_window_ms[0] }}–{{ report.time_window_ms[1] }} ms 的同一份原生场历史和定转子损耗，按保存的电气钢三分项缩放插片 Kh、Kc、Ke。源场解平均转矩 {{ number(report.source_mean_torque_Nm) }} N·m。</p>
+  <div class="table-wrap"><table><thead><tr><th>系数方案</th><th>48插片均值（W）</th><th>定转子均值（W）</th><th>总铁损均值（W）</th><th>相对源系数的差（W）</th></tr></thead><tbody>{% for row in report.metrics %}<tr><th scope="row">{{ labels[row.model] }}</th><td>{{ number(row.insert_mean_W) }}</td><td>{{ number(row.fixed_mean_W) }}</td><td>{{ number(row.total_mean_W) }}</td><td>{{ number(row.delta_total_from_solved_W) }}</td></tr>{% endfor %}</tbody></table></div>
+  <p class="muted">比较采用 Electrical Steel、Y=2、Kdc=0 和损耗对场影响关闭的原生设置。分项来自同一份官方时间序列，原系数已与原生 CoreLoss 逐点闭合。磁场与转矩沿用源求解，首周期结果仍按其原工况解释。</p>
+  <details><summary>体积系数及来源</summary><div class="table-wrap"><table><thead><tr><th>方案</th><th>Kh</th><th>Kc</th><th>Ke</th></tr></thead><tbody>{% for name,model in report.models.items() %}<tr><th>{{ labels[name] }}</th><td>{{ number(model.coefficients.Kh) }}</td><td>{{ number(model.coefficients.Kc) }}</td><td>{{ number(model.coefficients.Ke) }}</td></tr>{% endfor %}</tbody></table></div><p>质量系数转换使用源材料保存的密度。原模型和频率资料随原生分项包保存。</p></details>
+  <div class="actions"><a class="button" href="/api/workbench/system-data/packages/{{ record.id }}/download">下载分项原表、同场差值和来源</a><a href="/motor-loss-basis/{{ report.basis.id }}">重开原生分项与系数选择</a></div>
+</section>
+{% elif basis is defined %}
+<section>
+  <h2>{{ basis.grade }} · 已保存的原生损耗分项</h2>
+  <p>来源 {{ basis.source_execution }}，{{ basis.time_ms | length }} 个官方时间点、{{ basis.original_insert_count }} 个插片。单对象三分项闭合最大差 {{ number(basis.max_per_object_closure_W) }} W，总量闭合最大差 {{ number(basis.max_total_closure_W) }} W。</p>
+  <form method="post" action="{{ url_for('.compare',artifact=record.id) }}">
+    <div class="table-wrap"><table><thead><tr><th>选择方案</th><th>Kh</th><th>Kc</th><th>Ke</th></tr></thead><tbody>{% for name,model in basis.models.items() %}<tr><th scope="row"><label class="check"><input type="checkbox" name="model" value="{{ name }}" checked>{{ labels[name] }}</label></th><td>{{ number(model.coefficients.Kh) }}</td><td>{{ number(model.coefficients.Kc) }}</td><td>{{ number(model.coefficients.Ke) }}</td></tr>{% endfor %}</tbody></table></div>
+    <button>计算同场系数差值</button>
+  </form>
+  <p class="muted">原生分项按各项新旧系数比值缩放，场历史与定转子损耗共用。源系数为零的项只能保留为零。该核对适用于同一 B–H 场解上的损耗系数方案。</p>
+  <div class="actions"><a href="/api/workbench/system-data/packages/{{ record.id }}/download">下载官方分项及来源</a><a href="/motor-loss-basis">选择其他场解</a></div>
+</section>
+{% else %}
+<section>
+  <h2>选择已有场解的分项</h2>
+  <p>保存的分项可直接重开、选择系数并计算同场差值。</p>
+  {% if bases %}<ul>{% for row in bases %}<li><a href="/motor-loss-basis/{{ row.id }}">{{ row.title }}</a></li>{% endfor %}</ul>{% else %}<p>暂无保存的分项。</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <details><summary>归档另一份官方分项 CSV</summary>
+    <p>选择对应的完成记录，上传其官方 HysteresisLoss、EddyCurrentLoss、ExcessLoss、CoreLoss 各插片分项，及定转子和总损耗时间序列。系统核对原生逐对象 CoreLoss 和源时间网格，保存原字节。</p>
+    <form method="post" action="{{ url_for('.save') }}" enctype="multipart/form-data"><div class="grid">
+      <label>对应场解<select name="source" required><option value="">请选择</option>{% for row in cases %}<option value="{{ row.id }}">{{ row.catalog_loss.grade }} · {{ row.id }}</option>{% endfor %}</select></label>
+      <label>官方分项CSV<input type="file" name="components" accept=".csv,text/csv" required></label>
+    </div><button>核对分项并保存</button></form>
+  </details>
+</section>
+{% endif %}
+</main>
+</body>
+</html>

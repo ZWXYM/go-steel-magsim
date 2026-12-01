@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>损耗系数外部复核</title>
+  <link rel="stylesheet" href="/static/css/material_measurement.css">
+</head>
+<body>
+<header><h1>损耗系数外部复核</h1><nav aria-label="系统导航"><a href="/system">系统首页</a><a href="/material-loss-reference">四样品损耗参考</a><a href="/frequency-loss-validation">多频拟合</a><a href="/system-data">系统数据与下载</a></nav></header>
+<main>
+{% macro number(value) %}{{ '%.8g' | format(value) if value is not none else '—' }}{% endmacro %}
+{% if report is defined %}
+  <section>
+    <h2>{{ report.grade }} · {{ report.source.specimen_id }}</h2>
+    <p>{{ source_kinds[report.source.source_kind] }} · {{ direction_labels[report.source.direction] }} · {{ report.points | length }} 个原表点。</p>
+    <p>{{ report.source.source_reference }}</p>
+    <p>{{ report.source.method or '' }} {{ report.source.conditions or '' }}</p>
+    <p>拟合来源 {{ report.candidate_source.source_reference }}。<a href="/frequency-loss-validation/{{ report.source_fit.id }}">查看原拟合与频率留出</a></p>
+    <p>以下汇总使用训练最小至最大范围内的 {{ report.inside_points }} 点。B 范围 {{ number(report.training_bounds.B_T[0]) }}–{{ number(report.training_bounds.B_T[1]) }} T，频率 {{ number(report.training_bounds.frequency_Hz[0]) }}–{{ number(report.training_bounds.frequency_Hz[1]) }} Hz。范围外 {{ report.extrapolated_points }} 点保留在明细。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>系数来源</th><th>Kh</th><th>Kc</th><th>Ke</th><th>平均绝对相对误差</th><th>最大绝对相对误差</th><th>平均绝对误差（W/kg）</th></tr></thead>
+      <tbody>{% for name, model in report.models.items() %}{% set metric = report.summary[name] %}<tr><th scope="row">{{ model_labels.get(name, name) }}</th><td>{{ number(model.coefficients_mass.Kh) }}</td><td>{{ number(model.coefficients_mass.Kc) }}</td><td>{{ number(model.coefficients_mass.Ke) }}</td><td>{{ number(metric.mean_absolute_relative_pct) }}%</td><td>{{ number(metric.max_absolute_relative_pct) }}%</td><td>{{ number(metric.mean_absolute_W_kg) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="muted">公式 Kh·f·B² + Kc·f²·B² + Ke·(f·B)¹·⁵，结果为 W/kg。各项系数单位与原多频拟合一致。复核表未参与系数拟合。{% if not report.direction_alignment_verified %}测量方向有未注明项，方向一致性待确认。{% endif %}不同资料的实物试样对应关系待确认。</p>
+    <details open><summary>逐点预测与原始损耗</summary>
+      <div class="table-wrap"><table><thead><tr><th>原表行</th><th>B（T）</th><th>频率（Hz）</th><th>实测（W/kg）</th><th>系数来源</th><th>预测（W/kg）</th><th>相对误差</th><th>范围</th></tr></thead>
+      <tbody>{% for point in report.points[:100] %}{% for name, values in point.models.items() %}<tr><td>{{ point.source_row }}</td><td>{{ number(point.used_B_T) }}</td><td>{{ number(point.frequency_Hz) }}</td><td>{{ number(point.loss) }}</td><td>{{ model_labels.get(name,name) }}</td><td>{{ number(values.predicted_W_kg) }}</td><td>{{ number(values.relative_error_pct) }}%</td><td>{{ '训练范围内' if point.in_training_bounds else '外推' }}</td></tr>{% endfor %}{% endfor %}</tbody></table></div>
+      {% if report.points | length > 100 %}<p>页面显示前 100 点，全部原点在下载包内。</p>{% endif %}
+    </details>
+    <div class="actions"><a class="button" href="/api/workbench/system-data/packages/{{ record.id }}/download">下载原表、拟合来源和完整复核</a><a href="/frequency-loss-validation/{{ report.source_fit.id }}/review">复核另一份表</a></div>
+    {% if motor_plans %}
+    <h3>用于同牌号电机方案</h3>
+    <p>选择已有的 {{ report.grade }} 原生材料分析工程，使用这次复核的系数准备独立副本。质量系数按该工程保存的密度换算为体积系数。分析工况为 3000 rpm、100 Hz、首周期 101 点；可在下一页启动求解。</p>
+    {% if motor_error %}<p class="error" role="alert">{{ motor_error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('.motor_plan',artifact=record.id) }}">
+      <div class="grid">
+        <label>同牌号基础工程<select name="base_plan">{% for plan in motor_plans %}<option value="{{ plan.id }}">{{ plan.material_name }} · {{ plan.id }}</option>{% endfor %}</select></label>
+        <label>损耗系数<select name="model">{% for name in ['nonnegative','fixed_classical'] %}{% if name in report.models %}<option value="{{ name }}">{{ model_labels[name] }}</option>{% endif %}{% endfor %}</select></label>
+      </div>
+      <button>准备独立电机方案</button>
+    </form>
+    {% elif motor_error %}<p class="error" role="alert">{{ motor_error }}</p>{% endif %}
+  </section>
+{% else %}
+  <section>
+    <h2>{{ fit.source.reported_grade }} · 对照另一份测量表</h2>
+    <p>将已保存的共用损耗系数直接用于新表，另列原目录系数。上传 UTF-8 CSV，表头为 <code>frequency_Hz,peak_B_T,specific_loss_W_per_kg</code>；每周期能量可用 <code>specific_energy_loss_J_per_kg</code>。单频、多峰值和多频表均可复核。</p>
+    <p class="muted">原拟合来源 {{ fit.source.source_reference }}。不同热处理或温度分别提交。测试方向未刊明时选择“未注明”。</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('.save', artifact=candidate.id) }}" enctype="multipart/form-data">
+      <div class="grid">
+        <label>另一份损耗表<input name="loss_table" type="file" accept=".csv,text/csv" required></label>
+        <label>来源类别<select name="source_kind">{% for value,label in source_kinds.items() %}<option value="{{ value }}"{% if form.get('source_kind','unspecified') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>测量方向<select name="direction">{% for value,label in direction_labels.items() %}<option value="{{ value }}"{% if form.get('direction','unspecified') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>原表标注牌号<input name="reported_grade" value="{{ form.get('reported_grade',fit.source.reported_grade) }}" maxlength="1200" required></label>
+      </div>
+      <label>原表来源或测量记录编号<textarea name="source_reference" maxlength="1200" required>{{ form.get('source_reference','') }}</textarea></label>
+      <div class="grid">
+        <label>原试样标识（表中有 sample_label 时可留空）<input name="specimen_id" maxlength="1200" value="{{ form.get('specimen_id','') }}"></label>
+        <label>测量方法<input name="method" maxlength="1200" value="{{ form.get('method','') }}"></label>
+        <label>其他试验条件<input name="conditions" maxlength="1200" value="{{ form.get('conditions','') }}"></label>
+        <label>实测峰值允许偏差（T，含 observed_peak_B_T 时填）<input name="peak_tolerance_T" type="number" step="any" min="0" value="{{ form.get('peak_tolerance_T','') }}"></label>
+      </div>
+      <label class="check"><input name="one_series" type="checkbox" value="yes" required{% if form.get('one_series') == 'yes' %} checked{% endif %}>确认表内为同一试样或同一发表测量系列，方向与统计版本一致</label>
+      <button>复核已保存系数并归档</button>
+    </form>
+  </section>
+{% endif %}
+</main>
+</body>
+</html>

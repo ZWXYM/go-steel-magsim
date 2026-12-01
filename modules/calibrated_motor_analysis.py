@@ -115,7 +115,7 @@ class CalibratedMotorAnalysis:
         return p
 
     def prepare(self,data):
-        if not isinstance(data,dict) or set(data)-{'native_import','measurement_protocol','cores'} or 'native_import' not in data:
+        if not isinstance(data,dict) or set(data)-{'native_import','measurement_protocol','cores','reviewed_loss'} or 'native_import' not in data:
             raise ValueError('请选择原生导入记录和测量协议')
         source=self.native.get(data['native_import'])
         if source['status'] not in ('ready','imported_not_solved'):
@@ -125,8 +125,20 @@ class CalibratedMotorAnalysis:
         if type(cores) is not int or not 1<=cores<=32: raise ValueError('核数需为1–32整数')
         origin=self.native.path(source['id'])
         catalog = None
+        reviewed = data.get('reviewed_loss')
+        if reviewed is not None and measurement != LOSS_PROTOCOL:
+            raise ValueError('已复核损耗系数请选择101点铁损分析协议')
         if measurement == LOSS_PROTOCOL:
             snapshot, _ = MaterialLossReference(self.native.project).snapshot()
+            if reviewed is not None:
+                from modules.system_data import WorkpackStore
+                from modules.reviewed_motor_loss import snapshot_bytes
+                if not isinstance(reviewed,dict) or set(reviewed) != {'id','sha256','model'}:
+                    raise ValueError('请选择保存的损耗复核、哈希及系数模型')
+                record, blob = WorkpackStore(self.storage.parent/'system_data').read(reviewed['id'])
+                if record.get('source_filename') != 'loss_model_review.zip' or record['sha256'] != reviewed['sha256']:
+                    raise ValueError('选择的损耗复核已变化或类型不符')
+                snapshot = snapshot_bytes(blob,reviewed['model'])
             metadata = json.loads((origin/'inputs/material.metadata.json').read_bytes())
             catalog = loss_contract(snapshot, metadata, source['material_contract'])
         artifact='bhanalysis_'+uuid.uuid4().hex[:12]

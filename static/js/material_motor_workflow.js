@@ -18,7 +18,10 @@ function mwfDetail(row){
  if(/^\/calibrated-motor\/analysis\/bhanalysis_[a-f0-9]{12}$/.test(href)&&/^bhexec_[a-f0-9]{12}$/.test(execution?.id))href+='?execution='+encodeURIComponent(execution.id);
  section.append(mwfLink(next.label,href));if(next.blocked_reason)section.append(mwfText('p',next.blocked_reason,'error'));
  if(branch.result_available){const metrics=mwfText('div','','metrics');for(const [label,key,unit] of [['平均转矩','T_avg_Nm','N·m'],['转矩脉动','K_T_ripple_pct','%']]){const cell=document.createElement('div'),v=branch.torque[key];cell.append(mwfText('span',label),mwfText('strong',v===null?'—':v.toFixed(6)+' '+unit));metrics.append(cell)}const acceptance=branch.torque.torque_numerical_acceptance;section.append(metrics,mwfText('p','原数值判据：'+(acceptance===true?'通过':acceptance===false?'未通过，原始结果保留':'未报告'),acceptance===false?'error':'muted'));
- if(Number.isFinite(branch.catalog_CoreLoss_mean_W))section.append(mwfText('p',`目录总铁损均值 ${branch.catalog_CoreLoss_mean_W.toFixed(4)} W · 单周期工程估计`,'muted'));
+ if(Number.isFinite(branch.catalog_CoreLoss_mean_W)){
+  const source=branch.loss_source?'公开实测系数方案':'厂家目录方案';
+  section.append(mwfText('p',`${source} · 总铁损均值 ${branch.catalog_CoreLoss_mean_W.toFixed(4)} W · 单周期工程估计`,'muted'));
+ }
  else section.append(mwfText('p','此链路提供保存的官方转矩。','muted'))}out.append(section)}
  const details=document.createElement('details'),source=mwfText('pre',JSON.stringify({parent_bank_sha256:row.parent_bank_sha256,effective_bank_sha256:row.effective_bank_sha256,training_grades:row.training_grades,excluded_grades:row.excluded_grades,H_axis:row.H_axis,H_scale:row.H_scale},null,2));details.append(mwfText('summary','材料来源'),source);out.append(details);
 }

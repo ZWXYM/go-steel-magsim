@@ -1,6 +1,6 @@
 # GO-Steel MagSim — 取向硅钢微磁仿真与材料校准
 
-B27R090 的[同牌号谐波实测对照](calibration/compumag_b27r090_harmonic_cases_20261112/README.md)请连同[工况更正](calibration/compumag_b27r090_case_iii_erratum_20261112/README.md)阅读：Case III 还包含七次谐波，表中数值不变。
+新增[实测损耗系数到电机方案的完整入口](docs/loss_model_scenarios_20261124.md)，支持另一份测量表复核、独立分析计划和同输入工程的官方结果对照。B30P105 退火前后原表及 B23R075 原图对照已接入，来源、测量方向和适用范围随包保存。
 
 四个已确认牌号的[101点转矩基线与组合包](docs/four_sample_baseline_20261111.md)已完成；新校准材料任务默认推荐101点，旧协议可显式选择。三正式结果可零求解回用比较，B23保留原控制身份。
 

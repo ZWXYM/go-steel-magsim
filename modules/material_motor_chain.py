@@ -76,7 +76,8 @@ class MaterialMotorChain:
             'running': 80, 'starting': 80, 'prepared': 70}
         def matching_plans(native):
             return [r for r in self.linked(saved['analysis_plan'], 'native_import_id', native)
-                if r['measurement_protocol'] == measurement and r['cores'] == cores]
+                if r['measurement_protocol'] == measurement and r['cores'] == cores
+                and (measurement != LOSS_PROTOCOL or r.get('catalog_loss',{}).get('reference_version') == 'four_sample_loss_reference_v1')]
         analysis_runs = [r for r in saved['execution'] if not r.get('preflight_only')]
         def plan_priority(plan):
             runs = self.linked(analysis_runs, 'analysis_plan_id', plan)

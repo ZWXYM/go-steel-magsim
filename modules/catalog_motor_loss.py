@@ -1,4 +1,5 @@
 """Apply saved catalog estimates to an independent 101-point motor model."""
+import json
 import math
 from pathlib import Path
 
@@ -22,6 +23,12 @@ QUANTITIES = ('CoreLoss', 'StrandedLoss', 'SolidLoss')
 
 
 def loss_contract(raw, metadata, material):
+    parsed = json.loads(raw)
+    if isinstance(parsed,dict) and parsed.get('version') == 'reviewed_motor_loss_snapshot_v1':
+        from modules.reviewed_motor_loss import apply_reviewed_loss, decode_snapshot
+        candidate = decode_snapshot(raw)
+        original = loss_contract(candidate['raw_catalog'],metadata,material)
+        return apply_reviewed_loss(original,candidate,raw)
     snapshot = MaterialLossReference.decode(raw)
     grade = (metadata.get('native_quality') or {}).get('material_id')
     row = next((row for row in snapshot['records'] if row['grade'] == grade), None)
@@ -55,13 +62,16 @@ def loss_contract(raw, metadata, material):
                 saved_fit_rmse_W_kg=estimate['fit_rmse_w_kg'], source_warning=estimate['warning'])
 
 
-def catalog_material_name(material):
-    return equivalent_material_name(material, 'RD', 'Intrinsic') + '_CatalogLoss'
+def catalog_material_name(material, loss=None):
+    suffix = '_CatalogLoss'
+    if loss and loss.get('reference_version') == 'reviewed_motor_loss_snapshot_v1':
+        suffix = '_ReviewedLoss_'+loss['reference_sha256'][:8]
+    return equivalent_material_name(material, 'RD', 'Intrinsic') + suffix
 
 
 def catalog_native_arguments(material, loss):
     args = equivalent_native_arguments(material, 'RD', 'Intrinsic')
-    args[0] = 'NAME:' + catalog_material_name(material)
+    args[0] = 'NAME:' + catalog_material_name(material,loss)
     for key, expected in loss['coefficients'].items():
         prop = 'core_loss_' + key.lower() + ':='
         if prop in args:
@@ -72,7 +82,7 @@ def catalog_native_arguments(material, loss):
 
 
 def verify_catalog_material(text, material, loss):
-    name = catalog_material_name(material)
+    name = catalog_material_name(material,loss)
     body, curve = verify_saved_equivalent_curve(text, material, 'RD', 'Intrinsic', name)
     if value(one(body, 'core_loss_type'), 'Choice') != 'Electrical Steel':
         raise ValueError('保存的目录铁损材料没有 Electrical Steel 损耗定义')

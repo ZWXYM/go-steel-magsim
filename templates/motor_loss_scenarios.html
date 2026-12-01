@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>电机损耗方案对照</title><link rel="stylesheet" href="/static/css/material_measurement.css"></head>
+<body>
+<header><h1>电机损耗方案对照</h1><nav aria-label="系统导航"><a href="/system">系统首页</a><a href="/calibrated-motor/batches">材料批量</a><a href="/material-loss-reference">损耗资料</a><a href="/system-data">系统数据与下载</a></nav></header>
+<main>
+{% macro number(value) %}{{ '%.8g' | format(value) if value is not none else '—' }}{% endmacro %}
+{% if report is defined %}
+{% set labels = {
+  'T_time_mean_Nm':'时间积分平均转矩（N·m）',
+  'P_em_time_mean_W':'电磁机械功率（W）',
+  'T_original_mean_Nm':'原算例算术平均转矩（N·m）',
+  'ripple_original_pct':'原转矩脉动（%，差值按百分点）',
+  'CoreLoss_mean_W':'总铁损（W）',
+  'StrandedLoss_mean_W':'绞线铜损（W）',
+  'SolidLoss_mean_W':'实体损耗（W）',
+  'insert_loss_mean_W':'48插片铁损（W）',
+  'Stator_loss_mean_W':'定子铁损（W）',
+  'Rotor_1_loss_mean_W':'原转子铁损（W）'
+} %}
+<section>
+  <h2>{{ report.grade }} · 同输入工程的系数方案</h2>
+  <p>{{ report.requested_protocol.speed_rpm }} rpm，{{ report.comparison_window_ms[0] }}–{{ report.comparison_window_ms[1] }} ms，首电周期 {{ report.requested_protocol.source_samples }} 个官方点。两案使用相同冻结输入工程、B–H 材料及损耗对象。</p>
+  <div class="table-wrap"><table><thead><tr><th>指标</th><th>基准方案</th><th>对照方案</th><th>绝对差值</th><th>相对差（%）</th></tr></thead><tbody>{% for row in report.metrics %}<tr><th scope="row">{{ labels.get(row.metric,row.metric) }}</th><td>{{ number(row.baseline) }}</td><td>{{ number(row.candidate) }}</td><td>{{ number(row.difference) }}</td><td>{{ number(row.relative_difference_pct) }}</td></tr>{% endfor %}</tbody></table></div>
+  <p class="muted">功率由同一时窗的时间积分平均转矩与保存转速折算。损耗均值也按官方点时间积分。转矩脉动保留原算例口径。该对照反映首周期工程结果，稳态效率与材料最终排序另需对应工况。</p>
+  {% if report.response_comparison %}
+  <p>两次独立重算的转矩逐点最大差 {{ number(report.response_comparison.max_abs_torque_difference_Nm) }} N·m，脉动差 {{ number(report.response_comparison.original_ripple_difference_pctpt) }} 个百分点。{% if report.response_comparison.fixed_component_loss_difference_W is not none %}定转子铁损合计差 {{ number(report.response_comparison.fixed_component_loss_difference_W) }} W。{% endif %}{% if report.fixed_material_definitions_identical is defined %}其保存材料定义{{ '一致' if report.fixed_material_definitions_identical else '存在差异' }}。{% endif %}总铁损差值同时包含两次重算的响应差异，系数影响需结合共同场历史的分项损耗核对。</p>
+  {% endif %}
+  {% for role,label in [('baseline','基准方案'),('candidate','对照方案')] %}{% set item=report[role] %}{% set loss=item.loss_source %}
+  <details><summary>{{ label }} · {{ item.id }}</summary>
+    <p>{{ '公开多频拟合候选' if loss.reference_version == 'reviewed_motor_loss_snapshot_v1' else '厂家目录系数' }}，{{ loss.source_frequencies_Hz | join('、') }} Hz。体积系数 Kh {{ number(loss.coefficients.Kh) }}、Kc {{ number(loss.coefficients.Kc) }}、Ke {{ number(loss.coefficients.Ke) }}。换算密度 {{ number(loss.density_kg_per_m3) }} kg/m³。</p>
+    <p>{{ loss.reference_document.filename }}。原转矩数值判据 {{ '通过' if item.torque_numerical_acceptance else '未通过' }}。</p>
+    <a href="/calibrated-motor/analysis/{{ item.analysis_plan_id }}?execution={{ item.id }}">查看该案原始记录与下载</a>
+  </details>
+  {% endfor %}
+  {% for key,title,unit in [('torque_Nm','官方转矩','N·m'),('core_loss_W','官方总铁损','W')] %}{% set chart=charts[key] %}
+    <h3>{{ title }} · {{ unit }}</h3>
+    <svg viewBox="0 0 900 260" width="100%" role="img" aria-label="{{ title }}，蓝色基准与橙色对照，原始时间点">
+      {% for tick in chart.y_ticks %}<line x1="70" x2="880" y1="{{ tick.y }}" y2="{{ tick.y }}" stroke="#dce4ec"/><text x="60" y="{{ tick.y+4 }}" text-anchor="end" fill="#52657a" font-size="12">{{ '%.4g' | format(tick.value) }}</text>{% endfor %}
+      {% for tick in chart.x_ticks %}<text x="{{ tick.x }}" y="242" text-anchor="middle" fill="#52657a" font-size="12">{{ number(tick.value) }}</text>{% endfor %}
+      {% for line in chart.traces %}<polyline points="{{ line.points }}" fill="none" stroke="{{ '#2d6ab0' if line.role == 'baseline' else '#bd590c' }}" stroke-width="{{ '3' if line.role == 'baseline' else '2' }}"{% if line.role == 'candidate' %} stroke-dasharray="6 3"{% endif %}/>{% endfor %}
+      <text x="880" y="258" text-anchor="end" fill="#52657a" font-size="12">时间 / ms</text>
+    </svg>
+  {% endfor %}
+  <p>蓝色实线为基准，橙色虚线为对照。</p>
+  <div class="actions"><a class="button" href="/api/workbench/system-data/packages/{{ record.id }}/download">下载两案官方CSV、差值和来源</a><a href="/motor-loss-scenarios">选择其他方案</a></div>
+</section>
+{% else %}
+<section>
+  <h2>选择两份同牌号的损耗结果</h2>
+  <p>对照目录系数与公开多频拟合等工程方案。两案须来自同一份冻结磁场输入工程，使用相同 B–H、时间网格和损耗对象。比较使用已经完成的官方输出。</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('.save') }}"><div class="grid">
+  {% for role,label in [('baseline','基准方案'),('candidate','对照方案')] %}
+    <label>{{ label }}<select name="{{ role }}" required><option value="">请选择</option>{% for row in cases %}<option value="{{ row.id }}"{% if form.get(role) == row.id %} selected{% endif %}>{{ row.catalog_loss.grade }} · {{ '公开拟合' if row.catalog_loss.reference_version == 'reviewed_motor_loss_snapshot_v1' else '目录系数' }} · {{ row.id }}</option>{% endfor %}</select></label>
+  {% endfor %}
+  </div><button{% if cases | length < 2 %} disabled{% endif %}>对照原始结果并归档</button></form>
+</section>
+{% endif %}
+</main>
+</body>
+</html>

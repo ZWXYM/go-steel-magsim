@@ -5,12 +5,16 @@
  const numeric=value=>Number.isFinite(value)?value.toFixed(6):'未记录';
  const predictionKey=row=>row.calibration_id+'/'+row.id;
  const packageViews=new Map([
+  ['loss_model_review.zip',['查看损耗系数复核','/loss-model-review/']],
   ['external_bh_validation.zip',['查看原表核对','/external-bh-validation/']],
   ['measured_loop_loss.zip',['查看回线核算','/measured-loop-loss/']],
   ['measured_loop_workbook.zip',['查看回线工作簿复算','/measured-loop-workbook/']],
   ['frequency_loss_validation.zip',['查看多频复核','/frequency-loss-validation/']],
  ]);
  const candidateViews=new Map([
+  ['motor_loss_basis.zip',['查看原生损耗分项','/motor-loss-basis/']],
+  ['same_field_loss_comparison.zip',['查看同场系数对照','/same-field-loss/']],
+  ['motor_loss_scenarios.zip',['查看电机损耗方案对照','/motor-loss-scenarios/']],
   ['measured_bh_candidate.zip',['查看实测区间候选','/measured-bh-candidate/']],
   ['measured_bh_candidate_review.zip',['查看候选复核','/measured-bh-candidate-review/']],
  ]);
