@@ -37,15 +37,23 @@ def window_statistics(times,torques,window,speed_rpm):
     if lo<times[0]-TIME_TOL_MS or hi>times[-1]+TIME_TOL_MS:raise ValueError('所选区间超出已有原始波形')
     indices=[i for i,time in enumerate(times) if lo-TIME_TOL_MS<=time<=hi+TIME_TOL_MS]
     if len(indices)<2:raise ValueError('所选区间至少需要两个已有采样点；不会插值补点')
+    selected_times = [times[i] for i in indices]
     values=[torques[i] for i in indices];mean=math.fsum(value/len(values) for value in values);minimum=min(values);maximum=max(values)
+    duration = selected_times[-1] - selected_times[0]
+    if not finite(duration):
+        raise ValueError('区间采样时长超出有限数值范围')
+    time_mean = math.fsum((end - start) / duration * (a / 2 + b / 2)
+                         for start, end, a, b in zip(selected_times, selected_times[1:], values, values[1:]))
     ratio=(maximum-minimum)/abs(mean)*100 if mean!=0 else None
     power=mean*2*math.pi*speed_rpm/60
-    if not all(finite(v) for v in (mean,minimum,maximum,power)) or ratio is not None and not finite(ratio):raise ValueError('区间统计超出有限数值范围')
-    return dict(requested_window_ms=[lo,hi],sampled_window_ms=[times[indices[0]],times[indices[-1]]],sample_indices=indices,
+    time_power = time_mean * 2 * math.pi * speed_rpm / 60
+    if not all(finite(v) for v in (mean,minimum,maximum,power,time_mean,time_power)) or ratio is not None and not finite(ratio):raise ValueError('区间统计超出有限数值范围')
+    return dict(requested_window_ms=[lo,hi],sampled_window_ms=[selected_times[0],selected_times[-1]],sample_indices=indices,
         n_samples=len(indices),sample_mean_torque_Nm=mean,min_torque_Nm=minimum,max_torque_Nm=maximum,
         peak_to_peak_over_abs_mean_pct=ratio,nonpositive_samples=sum(value<=0 for value in values),
         speed_rpm=speed_rpm,electromagnetic_mechanical_power_W=power,
-        scope='Selected original samples; arithmetic mean; no resampling, new acceptance test or material ranking')
+        time_weighted_mean_torque_Nm=time_mean,time_weighted_electromagnetic_mechanical_power_W=time_power,
+        scope='Selected original samples; arithmetic and trapezoidal means; no resampling, new acceptance test or material ranking')
 
 
 def catalog_loss_window(execution, source_folder, time_ms, stats):
@@ -194,15 +202,20 @@ class TorqueWindows:
         if not isinstance(data,dict) or set(data)-{'items','window_ms','snapshot_sha256'} or not re.fullmatch(r'[0-9a-f]{64}',str(data.get('snapshot_sha256',''))):raise ValueError('请先统计并按该结果快照下载')
         payload,raw_sources=self._snapshot(artifact,{key:value for key,value in data.items() if key!='snapshot_sha256'})
         if payload['snapshot_sha256']!=data['snapshot_sha256']:raise ValueError('选择、时间区间或来源已改变，请重新统计后下载')
-        summary=io.StringIO(newline='');writer=csv.writer(summary);writer.writerow(['item','material','execution','requested_start_ms','requested_stop_ms','sampled_start_ms','sampled_stop_ms','n_samples','sample_mean_torque_Nm','min_torque_Nm','max_torque_Nm','peak_to_peak_over_abs_mean_pct','nonpositive_samples','speed_rpm','electromagnetic_mechanical_power_W','original_T_avg_Nm','original_numerical_acceptance','torque_csv_sha256'])
+        summary=io.StringIO(newline='');writer=csv.writer(summary)
+        integrated_keys = ['time_weighted_mean_torque_Nm', 'time_weighted_electromagnetic_mechanical_power_W']
+        writer.writerow(['item','material','execution','requested_start_ms','requested_stop_ms','sampled_start_ms','sampled_stop_ms','n_samples','sample_mean_torque_Nm','min_torque_Nm','max_torque_Nm','peak_to_peak_over_abs_mean_pct','nonpositive_samples','speed_rpm','electromagnetic_mechanical_power_W','original_T_avg_Nm','original_numerical_acceptance','torque_csv_sha256',*integrated_keys])
         points=io.StringIO(newline='');point_writer=csv.writer(points);point_writer.writerow(['item','execution','index','time_ms','torque_Nm','in_selected_window'])
         for record in payload['records']:
-            stats=record['window_statistics'];writer.writerow([record['item'],record['material_name'],record['execution_id'],*stats['requested_window_ms'],*stats['sampled_window_ms'],*[stats[key] for key in ('n_samples','sample_mean_torque_Nm','min_torque_Nm','max_torque_Nm','peak_to_peak_over_abs_mean_pct','nonpositive_samples','speed_rpm','electromagnetic_mechanical_power_W')],record['original_metrics']['T_avg_Nm'],record['original_metrics']['torque_numerical_acceptance'],record['torque_csv_sha256']])
+            stats=record['window_statistics'];writer.writerow([record['item'],record['material_name'],record['execution_id'],*stats['requested_window_ms'],*stats['sampled_window_ms'],*[stats[key] for key in ('n_samples','sample_mean_torque_Nm','min_torque_Nm','max_torque_Nm','peak_to_peak_over_abs_mean_pct','nonpositive_samples','speed_rpm','electromagnetic_mechanical_power_W')],record['original_metrics']['T_avg_Nm'],record['original_metrics']['torque_numerical_acceptance'],record['torque_csv_sha256'],*[stats[key] for key in integrated_keys]])
             chosen=set(stats['sample_indices'])
             for index,(time,value) in enumerate(zip(record['time_ms'],record['torque_Nm'])):point_writer.writerow([record['item'],record['execution_id'],index,time,value,index in chosen])
         files={'analysis.json':json_bytes(payload),'summary.csv':summary.getvalue().encode('utf-8-sig'),'all_original_points.csv':points.getvalue().encode('utf-8-sig')}
         files.update(raw_sources)
-        files['README.txt']='区间统计不替换原指标或原判据。all_original_points.csv保留全部原始点并标明是否入选；raw为未改官方CSV。均值为选中点的算术均值，功率为电磁转矩乘已保存转速折算，不是铭牌额定轴功率。没有新求解、效率计算或最终材料排名。\n'.encode('utf8')
+        files['README.txt']=('all_original_points.csv 保留全部原始点并标明是否入选。raw 保存官方 CSV。'
+            'sample_mean_torque_Nm 和 electromagnetic_mechanical_power_W 使用选中点的算术均值。'
+            'time_weighted 两列使用原时间间隔作梯形积分，除以实际采样时长。两种功率均按已保存转速折算。'
+            '该统计使用电磁转矩和仿真工况，保留原指标及原判据。\n').encode('utf8')
         if any('catalog_loss_window' in record for record in payload['records']):
             loss_table=io.StringIO(newline='')
             loss_writer=csv.writer(loss_table)

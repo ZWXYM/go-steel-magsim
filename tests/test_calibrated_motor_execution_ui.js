@@ -39,6 +39,26 @@ const current={id:'bhexec_aaaaaaaaaaaa',analysis_plan_id:'bhanalysis_aaaaaaaaaaa
  assert.equal(p.context.bhaPower({...verified,result:{...verified.result,metrics:{...metrics,T_avg_Nm:null}}}),null);
  assert.equal(p.context.bhaPower({...verified,requested_protocol:{speed_rpm:1e308},result:{...verified.result,metrics:{...metrics,T_avg_Nm:1e308}}}),null);
  p.context.bhaActual({...verified,requested_protocol:{speed_rpm:1500}});assert.match(p.nodes.get('actualMetrics').text(),/235\.619.*1500/);assert.equal(p.calls.length,0);
+ const supported={...metrics,time_ms:[0,8,20,21,30],torque_Nm:[80,90,1,5,1],
+  n_samples:3,selected_window_ms:[20,30],T_avg_Nm:7/3,T_min_Nm:1,T_max_Nm:5};
+ p.context.bhaActual({...verified,result:{...verified.result,metrics:supported}});
+ const integratedText=p.nodes.get('actualMetrics').text();
+ assert.match(integratedText,/原平均转矩.*2\.333333.*采样点算术均值/);
+ assert.match(integratedText,/时间积分平均转矩.*3\.000000.*20–30 ms/);
+ assert.match(integratedText,/电磁机械功率.*942\.478.*时间积分.*3000/);
+ const periodic={...metrics,torque_numerical_acceptance:false,periodic_torque_stability:{
+  relative_mean_torque_change:.0005814,max_phase_torque_delta_Nm:.9092846,
+  thresholds:{mean_torque_relative:.02,phase_torque_Nm:.1},passed:false
+ }};
+ p.context.bhaActual({...verified,result:{...verified.result,metrics:periodic}});
+ const periodicText=p.nodes.get('actualMetrics').text();
+ assert.match(periodicText,/第 2、3 周期均值差.*0\.058.*上限 2 % · 通过/);
+ assert.match(periodicText,/最大逐相位转矩差.*0\.909285.*上限 0\.1 N·m · 未通过/);
+ p.context.bhaActual(verified);
+ assert.doesNotMatch(p.nodes.get('actualMetrics').text(),/第 2、3 周期均值差|最大逐相位转矩差/);
+ assert.doesNotMatch(p.nodes.get('actualMetrics').text(),/时间积分平均转矩/);
+ assert.match(p.nodes.get('actualMetrics').text(),/算术均值 · 3000 r\/min/);
+ assert.equal(p.calls.length,0);
  const a=harness(async url=>url.endsWith('/resources')?{cpu_only:false}:[current,{...current,id:'other',analysis_plan_id:'another'}]);
  a.context.bhaRenderReference({dataset:'original_M6',case:'case_01',material:'M6',model_version:'original_V8_2',metrics,torque_csv_url:'/old.csv'});
  const reference=a.nodes.get('referenceStatus').text(),plot=a.nodes.get('torque').children;

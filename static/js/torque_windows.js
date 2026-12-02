@@ -64,7 +64,20 @@
   }).join('')+'</table>':'';
  }
  function render(){const data=current.data;$('twResult').hidden=false;$('twIdentity').textContent=data.batch+' · 请求区间 '+data.requested_window_ms.map(number).join('–')+' ms · 来源快照 '+data.snapshot_sha256;$('twLegend').innerHTML=data.records.map((row,index)=>`<span><i class="dot" style="background:${colors[index]}"></i>${esc(row.material_name)} (${esc(row.item)})</span>`).join('');
-  $('twMetrics').innerHTML='<table><tr><th>材料 / 来源</th><th>原平均转矩 N·m</th><th>区间均值 N·m</th><th>最小 / 最大 N·m</th><th>峰峰 / |均值| %</th><th>采样点 / 区间 ms</th><th>转速 rpm</th><th>区间折算功率 W</th><th>原数值判据</th></tr>'+data.records.map(row=>{const stats=row.window_statistics;return `<tr><td>${esc(row.material_name)}<br><small>${esc(row.selection.key)}</small></td><td>${number(row.original_metrics.T_avg_Nm)}</td><td>${number(stats.sample_mean_torque_Nm)}</td><td>${number(stats.min_torque_Nm)} / ${number(stats.max_torque_Nm)}</td><td>${number(stats.peak_to_peak_over_abs_mean_pct)}</td><td>${stats.n_samples} / ${stats.sampled_window_ms.map(number).join('–')}</td><td>${number(stats.speed_rpm)}</td><td>${number(stats.electromagnetic_mechanical_power_W)}</td><td>${row.original_metrics.torque_numerical_acceptance?'通过':'未通过，原值保留'}</td></tr>`}).join('')+'</table>';
+  const headings=['材料 / 来源','原平均转矩 N·m','区间算术均值 N·m','区间积分均值 N·m','最小 / 最大 N·m',
+   '峰峰 / |算术均值| %','点数 / 采样区间 ms','转速 rpm','积分折算功率 W','原数值判据'];
+  const body=data.records.map(row=>{
+   const stats=row.window_statistics;
+   const fields=[number(row.original_metrics.T_avg_Nm),number(stats.sample_mean_torque_Nm),number(stats.time_weighted_mean_torque_Nm),
+    number(stats.min_torque_Nm)+' / '+number(stats.max_torque_Nm),number(stats.peak_to_peak_over_abs_mean_pct),
+    stats.n_samples+' / '+stats.sampled_window_ms.map(number).join('–'),number(stats.speed_rpm),
+    number(stats.time_weighted_electromagnetic_mechanical_power_W),
+    row.original_metrics.torque_numerical_acceptance?'通过':'未通过，原值保留'];
+   return `<tr><td>${esc(row.material_name)}<br><small>${esc(row.selection.key)}</small></td>`+
+    fields.map(value=>`<td>${esc(value)}</td>`).join('')+'</tr>';
+  }).join('');
+  $('twMetrics').innerHTML='<table><thead><tr>'+headings.map(label=>`<th>${label}</th>`).join('')+
+   '</tr></thead><tbody>'+body+'</tbody></table>';
   $('twSources').innerHTML=data.records.map(row=>`<p><strong>${esc(row.material_name)}</strong> · <a href="${esc(row.analysis_url)}">原执行与诊断</a> · <a href="${esc(row.raw_csv_url)}">完整原CSV</a></p><pre>${esc(row.execution_id)}\n${esc(row.torque_csv_sha256)}\n模型：${esc(row.model_version)} / ${esc(row.measurement_protocol)}\n有效校准库：${esc(row.source.effective_bank_sha256)}\n排除材料：${esc(JSON.stringify(row.source.excluded_grades))}\n原异常：${esc(row.original_findings.join('、')||'无原异常说明')}</pre>`).join('');
   renderLoss(data.records);
   const bookmark=new URL(root.location.href);bookmark.search='batch='+encodeURIComponent(current.input.artifact)+'&'+query(current.input);$('twBookmark').href=bookmark.href;root.history?.replaceState(null,'',bookmark.href);draw();

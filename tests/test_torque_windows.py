@@ -86,6 +86,14 @@ class TorqueWindowTests(unittest.TestCase):
     def test_zero_mean_has_no_infinite_or_invented_ratio(self):
         result=window_statistics([0,1],[-1,1],[0,1],3000);self.assertEqual(result['sample_mean_torque_Nm'],0);self.assertIsNone(result['peak_to_peak_over_abs_mean_pct']);self.assertEqual(result['electromagnetic_mechanical_power_W'],0)
 
+    def test_integrated_power_uses_original_intervals_and_preserves_sample_mean(self):
+        result = window_statistics([0, 1, 3, 7, 8], [99, -2, 2, 4, 99], [.5, 7.5], 3000)
+        self.assertEqual(result['sample_indices'], [1, 2, 3])
+        self.assertEqual(result['sampled_window_ms'], [1, 7])
+        self.assertAlmostEqual(result['sample_mean_torque_Nm'], 4 / 3)
+        self.assertAlmostEqual(result['time_weighted_mean_torque_Nm'], 2)
+        self.assertAlmostEqual(result['time_weighted_electromagnetic_mechanical_power_W'], 200 * math.pi)
+
     def test_bad_inputs_and_windows_do_not_interpolate_or_default(self):
         for window in ([-1,2],[0,4],[1,1],[2,1],[.1,.9],[True,2],[0,float('nan')],[0,float('inf')],[],None):
             with self.subTest(window=window),self.assertRaises(ValueError):window_statistics([0,1,2],[0,1,2],window,3000)
@@ -129,6 +137,9 @@ class TorqueWindowTests(unittest.TestCase):
             for row in payload['records']:self.assertEqual(archive.read('raw/'+row['item']+'/Torque Plots.csv'),self.paths[row['execution_id']].read_bytes())
             points=list(csv.DictReader(io.StringIO(archive.read('all_original_points.csv').decode('utf-8-sig'))));self.assertEqual(len(points),62);self.assertEqual(float(points[15]['torque_Nm']),177);self.assertEqual([row['item'] for row in json.loads(archive.read('analysis.json'))['records']],['item_02','item_01'])
             summary=list(csv.DictReader(io.StringIO(archive.read('summary.csv').decode('utf-8-sig'))));self.assertEqual(summary[0]['original_numerical_acceptance'],'False')
+            for csv_row, row in zip(summary, payload['records']):
+                for key in ('time_weighted_mean_torque_Nm', 'time_weighted_electromagnetic_mechanical_power_W'):
+                    self.assertEqual(float(csv_row[key]), row['window_statistics'][key])
             self.assertNotIn('catalog_loss_window.csv',archive.namelist())
 
     def test_catalog_window_uses_same_original_samples_and_exports_exact_reports(self):

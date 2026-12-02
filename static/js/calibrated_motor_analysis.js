@@ -87,8 +87,34 @@ function bhaActual(record){
  if(BHA.actualExecution===record.id&&BHA.actualSignature===signature)return;BHA.actualSignature=signature;
  BHA.actualExecution=record.id;BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=true;
  const saved=record.result,m=saved.metrics;bha$('actualPanel').hidden=false;bha$('actualStatus').textContent=`${record.id} / ${saved.material_name} · ${saved.model_version} · ${saved.measurement_protocol}`+(m.torque_numerical_acceptance===false?' · 原数值判据未通过（原值保留）':'');
- const out=bha$('actualMetrics');out.replaceChildren();for(const [label,key,suffix] of [['平均转矩','T_avg_Nm','N·m'],['最低转矩','T_min_Nm','N·m'],['最高转矩','T_max_Nm','N·m'],['转矩脉动','K_T_ripple_pct','%']]){const cell=document.createElement('div');const value=m[key];cell.append(bhaText('span',label),bhaText('strong',value===null?'—':value.toFixed(6)),bhaText('small',suffix));out.append(cell)}
- const power=bhaPower(record),cell=document.createElement('div');cell.append(bhaText('span','电磁机械功率'),bhaText('strong',power?power.power_W.toFixed(3):'—'),bhaText('small',power?'W · '+power.speed_rpm+' r/min':'W · 保存工况待核对'));out.append(cell);
+ const out=bha$('actualMetrics');out.replaceChildren();for(const [label,key,suffix] of [['原平均转矩','T_avg_Nm','N·m · 采样点算术均值'],['最低转矩','T_min_Nm','N·m'],['最高转矩','T_max_Nm','N·m'],['转矩脉动','K_T_ripple_pct','%']]){const cell=document.createElement('div');const value=m[key];cell.append(bhaText('span',label),bhaText('strong',value===null?'—':value.toFixed(6)),bhaText('small',suffix));out.append(cell)}
+ const integrated=typeof MotorPower==='object'&&typeof MotorPower.fromExecutionTimeMean==='function'?
+  MotorPower.fromExecutionTimeMean(record):null;
+ if(integrated){
+  const cell=document.createElement('div');
+  cell.append(bhaText('span','时间积分平均转矩'),bhaText('strong',integrated.torque_Nm.toFixed(6)),bhaText('small','N·m · '+m.selected_window_ms.join('–')+' ms'));
+  out.append(cell);
+ }
+ const power=integrated||bhaPower(record),cell=document.createElement('div');
+ const basis=integrated?'时间积分':'算术均值';
+ cell.append(bhaText('span','电磁机械功率'),bhaText('strong',power?power.power_W.toFixed(3):'—'),
+  bhaText('small',power?'W · '+basis+' · '+power.speed_rpm+' r/min':'W · 保存工况待核对'));
+ out.append(cell);
+ const stability=m.periodic_torque_stability;
+ if(stability?.thresholds){
+  const checks=[
+   {label:'第 2、3 周期均值差',value:stability.relative_mean_torque_change,limit:stability.thresholds.mean_torque_relative,scale:100,unit:'%',precision:3},
+   {label:'最大逐相位转矩差',value:stability.max_phase_torque_delta_Nm,limit:stability.thresholds.phase_torque_Nm,scale:1,unit:'N·m',precision:6}
+  ];
+  for(const {label,value,limit,scale,unit,precision} of checks){
+   if(!Number.isFinite(value)||!Number.isFinite(limit))continue;
+   const check=document.createElement('div');
+   const status=value<=limit?'通过':'未通过';
+   const detail=unit+' · 上限 '+limit*scale+' '+unit+' · '+status;
+   check.append(bhaText('span',label),bhaText('strong',(value*scale).toFixed(precision)),bhaText('small',detail,status==='未通过'?'error':undefined));
+   out.append(check);
+  }
+ }
  bhaPlot(m,'actualTorque');bhaRenderLosses(record);const links=bha$('actualLinks');links.replaceChildren();
  for(const [label,path] of [['原转矩CSV','case/reports/Torque Plots.csv'],['转矩汇总CSV','summary.csv'],['结果JSON','result.json']]){const link=bhaText('a',label);link.href='/api/workbench/calibrated-motor/executions/'+record.id+'/files/'+path;links.append(link)}
  if(saved.constitutive_model==='scalar_direction_equivalent_v1')for(const [label,path] of [['实际求解材料AMAT','actual_material.amat'],['实际B-H节点CSV','actual_material_BH.csv'],['实际材料来源JSON','actual_material.metadata.json']]){const link=bhaText('a',label);link.href='/api/workbench/calibrated-motor/executions/'+record.id+'/files/'+path;links.append(link)}
