@@ -71,6 +71,19 @@ class SystemGuideTests(unittest.TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn('缺少系统操作说明', response.json['error'])
 
+    def test_reference_origin_is_readable_from_workbench_and_guide(self):
+        name = 'reference_curve_origin_20261202.md'
+        original = (PROJECT/'docs'/name).read_bytes()
+        (self.docs/name).write_bytes(original)
+        self.source.write_text(self.text + f'\n[参考来源]({name})\n', encoding='utf8')
+        route = '/system/guide/'+name
+        self.assertIn('href="'+route+'"', self.client.get('/system/guide').text)
+        self.assertIn('href="'+route+'"', self.client.get('/workbench').text)
+        response = self.client.get(route+'/download')
+        self.addCleanup(response.close)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, original)
+
     def test_homepage_links_to_the_in_app_guide(self):
         response = self.client.get('/system')
         self.assertEqual(response.status_code, 200)

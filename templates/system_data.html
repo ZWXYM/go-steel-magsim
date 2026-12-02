@@ -4,6 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#203248;font:15px system-ui,"Microsoft YaHei",sans-serif}header{background:#162b43;color:white;padding:25px max(20px,calc((100vw - 1200px)/2))}header a{color:#dbeafe;margin-right:18px}h1{margin:0 0 10px;font-size:25px}main{max-width:1240px;margin:auto;padding:24px 20px}section{background:white;border:1px solid #dce5ef;border-radius:10px;padding:22px;margin:18px 0}p{line-height:1.8}h2{font-size:20px;margin-top:0}a{color:#2364ad}button,.download{display:inline-block;border:1px solid #cbd8e6;border-radius:5px;padding:8px 13px;background:white;color:#2364ad;cursor:pointer;text-decoration:none;margin:3px 9px 3px 0}button:disabled{cursor:wait;color:#64748b}.table{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:840px}td,th{padding:12px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}th{background:#f6f9fc}td:first-child{max-width:230px;overflow-wrap:anywhere}small,.muted{display:block;color:#64748b;line-height:1.8;font-size:13px}.notice{background:#fff7df;padding:12px;border-radius:6px}.records{list-style:none;padding:0}.records li{border-bottom:1px solid #e2e8f0;padding:14px 0;overflow-wrap:anywhere}.records li:last-child{border:0}.error{color:#a13322;white-space:pre-wrap}.sha{font:12px Consolas,monospace;overflow-wrap:anywhere}.links{margin-top:8px}
 select{max-width:100%;min-width:0}fieldset{min-inline-size:0;overflow-wrap:anywhere}section{min-width:0}
 #dataPackageSearch{width:min(100%,22rem);padding:8px 10px;border:1px solid #cbd8e6;border-radius:5px;font:inherit}
+#calibrationComparisonRows td:first-child{white-space:nowrap}
 </style></head><body>
 <header><h1>系统数据中心</h1><a href="/system">系统首页</a><a href="/motor-optimization">电机优化</a><a href="/motor-sensitivity">约束敏感性</a><a href="/material-library">材料库</a></header>
 <main>
@@ -37,7 +38,10 @@ select{max-width:100%;min-width:0}fieldset{min-inline-size:0;overflow-wrap:anywh
 <label for="compareBaseline">基准报告</label> <select id="compareBaseline" disabled><option value="">请选择</option></select>
 <label for="compareCandidate">对照报告</label> <select id="compareCandidate" disabled><option value="">请选择</option></select>
 <button id="compareCalibrations" disabled>读取版本对照</button><p id="calibrationComparisonStatus" role="status"></p>
-<div id="calibrationComparisonResults" hidden><div class="table"><table><thead><tr><th>牌号 / 方向</th><th>基准拟合 RMSE / T</th><th>对照拟合 RMSE / T</th><th>基准留出 RMSE / T</th><th>对照留出 RMSE / T</th><th>留出 RMSE 变化 / T</th><th>基准留出 B800 误差 / T</th><th>对照留出 B800 误差 / T</th></tr></thead><tbody id="calibrationComparisonRows"></tbody></table></div><p class="muted">变化量为对照减基准。留出指标反映此组材料的回顾性验证。固定磁密场强依据保存曲线线性插值，超出采样范围留空。</p><div id="calibrationComparisonLinks"></div></div></section>
+<div id="calibrationComparisonResults" hidden>
+<div id="calibrationComparisonLinks"></div>
+<p class="muted">变化量为对照减基准。固定磁密场强按保存节点线性插值，未覆盖的磁密留空。</p>
+<div class="table" role="region" aria-label="校准版本对照结果" tabindex="0"><table><thead><tr><th>牌号 / 方向</th><th>基准拟合 RMSE / T</th><th>对照拟合 RMSE / T</th><th>基准留出 RMSE / T</th><th>对照留出 RMSE / T</th><th>留出 RMSE 变化 / T</th><th>基准留出 B800 误差 / T</th><th>对照留出 B800 误差 / T</th></tr></thead><tbody id="calibrationComparisonRows"></tbody></table></div></div></section>
 <section><h2>电机数据集</h2><p id="dataCounts"></p><div class="table"><table><thead><tr><th>数据集 / 版本</th><th>计算协议</th><th>保存 / 原判据通过 / 原生CSV通过</th><th>数据口径</th><th>文件</th></tr></thead><tbody id="dataDatasets"></tbody></table></div><p class="notice">“原判据通过”沿用原程序标记；“原生CSV通过”还要求明确的官方CSV来源。V8_1历史处理/估算另列。不同版本、重复记录和曲线节点不能合并为独立样品或同一次优化排名；效率仍按各自原估算范围使用。</p></section>
 <script src="/static/js/system_data.js"></script>
 {% endif %}
