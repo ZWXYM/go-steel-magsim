@@ -62,7 +62,7 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     motor=MotorWorkbench(root,storage/'motor',project)
     optimization=MotorOptimization(root,storage/'optimization',motor)
     plans=OptimizationPlans(optimization)
-    waveforms=MotorWaveforms(motor)
+    waveforms=MotorWaveforms(motor,optimization.bound_archive)
     materials=MaterialLibrary(calibration)
     platform_exports=PlatformMaterialExports(lambda:Path.cwd()/'data/exports')
     loss_reference=MaterialLossReference(project)
@@ -490,6 +490,10 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     @bp.get('/api/workbench/waveforms/catalog')
     def waveform_catalog():
         return jsonify(waveforms.catalog())
+
+    @bp.get('/api/workbench/waveforms/bound-archive/<case_id>/files/<path:name>')
+    def waveform_bound_file(case_id,name):
+        return send_file(optimization.bound_archive.source_file(case_id,name),as_attachment=True)
 
     @bp.post('/api/workbench/waveforms/compare')
     def waveform_compare():

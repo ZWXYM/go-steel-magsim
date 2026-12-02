@@ -80,10 +80,10 @@ class BoundMotorArchive:
             raise ValueError('绑定报告不属于该工程或未记录求解完成')
         return paths,report
 
-    def records(self):
+    def records(self, archived=None):
         contract_sha256=file_hash(self.contract_path)
         contract=self.contract();aliases={row['case']:row for row in contract['aliases']}
-        rows=copy.deepcopy(self.motor.archived_results())
+        rows=copy.deepcopy(self.motor.archived_results() if archived is None else archived)
         for row in rows:
             row['collection_version']=VERSION
             row['actual_csv_prefix']='final_resolved'

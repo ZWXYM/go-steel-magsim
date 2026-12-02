@@ -614,9 +614,11 @@ class MotorWorkbench:
             if pending and reschedule:
                 threading.Thread(target=self._drain,daemon=True).start()
 
-    def archived_results(self):
+    def archived_results(self, case_id=None):
         result=[]
         for case in sorted((self.root/'motor/v8_2/cases').glob('*')):
+            if case_id is not None and case.name != case_id:
+                continue
             report=case/'final_resolved_official_report.json'
             if not report.exists():
                 continue

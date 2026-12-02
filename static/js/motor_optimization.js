@@ -16,9 +16,12 @@ function updateScreeningButtons(){
  $('preparePlan').disabled=reusingScreen||preparingPlan||!planAvailable;updateSavedScreenControls();
 }
 function updateDatasetDownload(){
- const link=$('datasetBundle'),ready=Boolean(current&&current.id===$('dataset').value);
+ const link=$('datasetBundle'),waveforms=$('datasetWaveforms'),ready=Boolean(current&&current.id===$('dataset').value);
  link.hidden=!ready;link.href=ready?'/api/workbench/optimization/datasets/'+encodeURIComponent(current.id)+'/bundle':'';
  link.download=ready?current.id+'_data.zip':'';
+ const waveformsReady=ready&&/^(v8_2_(archive|bound_archive)|scan_[a-f0-9]{12})$/.test(current.id);
+ waveforms.hidden=!waveformsReady;
+ waveforms.href=waveformsReady?'/motor-waveforms?dataset='+encodeURIComponent(current.id):'';
 }
 function screeningChanged(){
  $('result').hidden=true;$('analysisStatus').textContent=analysisPending?'当前选择或配置已变更；此前请求返回后可重新保存。':'配置已变更；请重新保存筛选与排序。';

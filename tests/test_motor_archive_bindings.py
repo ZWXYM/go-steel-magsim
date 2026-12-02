@@ -8,6 +8,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+
+from flask import Flask
 from unittest.mock import patch
 
 from modules.material_calibration import file_hash
@@ -15,6 +17,7 @@ from modules.motor_archive_bindings import BoundMotorArchive,VERSION,TOLERANCES,
 from modules.motor_dataset_export import dataset_bundle
 from modules.motor_optimization import MotorOptimization
 from modules.motor_workbench import MotorWorkbench,collect_metrics
+from modules.workbench_routes import create_workbench
 from test_workbench import csv_fixture
 
 PROJECT=Path(__file__).resolve().parents[1]
@@ -114,6 +117,64 @@ class MotorArchiveBindingTests(unittest.TestCase):
             snapshot=json.loads(archive.read('source_snapshot.json'));self.assertEqual(snapshot['native_csv_accepted_count'],1)
             self.assertFalse(any('/final_resolved_reports/' in name for name in archive.namelist()))
         self.assertEqual(manager.dataset('v8_2_archive'),original)
+
+    def test_workbench_compares_and_downloads_bound_waveforms_with_their_actual_sources(self):
+        reference = 'final_reference'
+        reference_dir = self.case.parent/reference
+        shutil.copytree(self.original/'reports',reference_dir/'final_resolved_reports')
+        shutil.copytree(self.original/'maxwell_reports',reference_dir/'final_resolved_maxwell_reports')
+        (reference_dir/'final_resolved_official_report.json').write_text(
+            json.dumps(dict(thesis_metrics=dict(self.metrics,eta_pct=self.metrics['eta_estimate_pct']))),encoding='utf8')
+        sources = {p: p.read_bytes() for p in self.case.parent.rglob('*') if p.is_file()}
+        app = Flask('bound_waveforms',template_folder=str(PROJECT/'templates'))
+        with patch('modules.motor_optimization.BoundMotorArchive',return_value=self.reader), \
+             patch('modules.workbench_routes.OptimizationPlans.start_monitor'):
+            app.register_blueprint(create_workbench(PROJECT,self.root/'storage',self.root))
+        client = app.test_client()
+        route = '/api/workbench/waveforms/'
+        catalog = {row['id']:row for row in client.get(route+'catalog').json['datasets']}
+        original = {row['id']:row for row in catalog['v8_2_archive']['cases']}
+        bound = {row['id']:row for row in catalog[DATASET_ID]['cases']}
+        self.assertFalse(original[self.caseid]['available'])
+        self.assertTrue(bound[self.caseid]['available'])
+        self.assertEqual(bound[self.caseid]['source_version'],'V8_2/clean_resolved2')
+        request = dict(selection=[dict(dataset=DATASET_ID,case=case) for case in (reference,self.caseid)])
+        with patch('subprocess.Popen',side_effect=AssertionError('waveform reading must not start a process')):
+            result = client.post(route+'compare',json=request)
+            self.assertEqual(result.status_code,200,result.json)
+            self.assertEqual(result.json['model_version'],VERSION)
+            final,alias = result.json['records']
+            self.assertEqual(final['source_version'],'V8_2/final_resolved')
+            self.assertEqual(alias['source_version'],'V8_2/clean_resolved2')
+            self.assertTrue(alias['report_binding']['reports_byte_identical'])
+            self.assertEqual(alias['metrics']['K_T_ripple_pct'],self.metrics['K_T_ripple_pct'])
+            self.assertEqual(len(alias['time_ms']),31)
+            prefix = DATASET_ID+'/'+self.caseid+'/'
+            with zipfile.ZipFile(io.BytesIO(client.post(route+'export',json=request).data)) as archive:
+                for channel,url in alias['files'].items():
+                    name = alias['waveform_source_files'][channel]
+                    response = client.get(url)
+                    self.assertEqual(response.status_code,200)
+                    self.assertEqual(response.data,sources[self.case/name])
+                    self.assertEqual(archive.read(prefix+name),response.data)
+                    response.close()
+                for name,proof in alias['binding_evidence'].items():
+                    response = client.get(proof['url'])
+                    self.assertEqual(response.status_code,200)
+                    self.assertEqual(response.data,archive.read(prefix+name))
+                    response.close()
+                self.assertEqual(archive.read(prefix+'_binding_contract.json'),self.contract.read_bytes())
+        self.assertEqual(sources,{p: p.read_bytes() for p in sources})
+        old = dict(dataset='v8_2_archive',case=self.caseid)
+        self.assertEqual(client.post(route+'compare',json=dict(selection=[old])).status_code,400)
+        old['case'] = reference
+        self.assertEqual(client.post(route+'compare',json=dict(selection=[old,request['selection'][1]])).status_code,400)
+        self.assertEqual(client.get(route+f'bound-archive/{self.caseid}/files/synthetic_project.aedt').status_code,400)
+
+        source = self.case/'clean_resolved2_reports/Torque Plots.csv'
+        source.write_bytes(source.read_bytes()+b'\n')
+        self.assertEqual(client.post(route+'compare',json=request).status_code,400)
+        self.assertEqual(client.get(alias['files']['torque']).status_code,400)
 
     def test_bad_optional_contract_does_not_break_original_dataset_catalog_or_values(self):
         manager=MotorOptimization(self.root,self.root/'optimization',self.motor);manager.bound_archive=self.reader

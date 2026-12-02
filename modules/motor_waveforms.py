@@ -14,9 +14,14 @@ from urllib.parse import quote
 import numpy as np
 
 from modules.material_calibration import file_hash
+from modules.motor_archive_bindings import BoundMotorArchive, DATASET_ID as BOUND_ARCHIVE, VERSION as BOUND_VERSION
 from modules.motor_workbench import collect_metrics, numeric_csv, unit
 
 VERSION = 'official_motor_waveforms_v1'
+FINAL_ARCHIVE = 'v8_2_archive'
+FINAL_VERSION = 'V8_2/final_resolved'
+BINDING_PROOFS = ('final_resolved_official_report.json',
+                  'clean_resolved2_official_report.json', '_binding_contract.json')
 LEGACY_PROTOCOL = 'v8_2_torque_all_core_drop_first_copper_all_v1'
 FILES = {'torque': 'reports/Torque Plots.csv',
          'core_loss': 'maxwell_reports/CoreLoss.csv',
@@ -49,20 +54,34 @@ def waveform_rms(time_ms, torque_Nm, window_ms):
 
 
 class MotorWaveforms:
-    def __init__(self, motor):
+    def __init__(self, motor, bound_archive=None):
         self.motor = motor
+        self.bound_archive = bound_archive if bound_archive is not None else BoundMotorArchive(motor.root, motor)
+
+    @staticmethod
+    def _archive_catalog(dataset, label, version, rows):
+        cases = []
+        for row in rows:
+            verified = row['csv_verified']
+            case = dict(id=row['case'], material=row['case'], available=verified,
+                        accepted=(row.get('metrics') or {}).get('accepted'),
+                        reason=row.get('reason'), source='official_CSV' if verified else 'saved_summary_only')
+            if dataset == BOUND_ARCHIVE:
+                case['source_version'] = 'V8_2/'+row['actual_csv_prefix']
+            cases.append(case)
+        return dict(id=dataset, label=label, version=version, measurement_protocol='v8_2_cycle1', cases=cases)
 
     def catalog(self):
-        datasets = []
+        datasets, errors = [], []
         archived = self.motor.archived_results()
         if archived:
-            datasets.append(dict(id='v8_2_archive', label='V8_2 final 原官方结果',
-                version='V8_2/final_resolved', measurement_protocol='v8_2_cycle1',
-                cases=[dict(id=r['case'], material=r['case'], available=r['csv_verified'],
-                            accepted=(r.get('metrics') or {}).get('accepted'),
-                            reason=r.get('reason'), source='official_CSV' if r['csv_verified'] else 'saved_summary_only')
-                       for r in archived]))
-        errors = []
+            datasets.append(self._archive_catalog(FINAL_ARCHIVE, 'V8_2 final 原官方结果', FINAL_VERSION, archived))
+            if self.bound_archive.available():
+                try:
+                    bound = self.bound_archive.records(archived)
+                    datasets.append(self._archive_catalog(BOUND_ARCHIVE, 'V8_2 同报告绑定原库', BOUND_VERSION, bound))
+                except (OSError, ValueError, KeyError, TypeError) as error:
+                    errors.append(dict(dataset=BOUND_ARCHIVE, error=str(error)))
         for job in self.motor.jobs():
             if job['status'] not in ('completed', 'completed_with_failures'):
                 continue
@@ -87,26 +106,41 @@ class MotorWaveforms:
                 errors.append(dict(dataset=job['id'], error=str(error)))
         return dict(version=VERSION, datasets=datasets, errors=errors, new_native_solves=0)
 
+    def _archive_paths(self, dataset, case):
+        rows = self.motor.archived_results(case_id=case)
+        if not rows:
+            raise ValueError('历史算例不存在')
+        bound = dataset == BOUND_ARCHIVE
+        row = (self.bound_archive.records(rows) if bound else rows)[0]
+        if not row['csv_verified']:
+            raise ValueError(row.get('reason') or '该归档没有完整官方 CSV')
+        prefix = row.get('actual_csv_prefix', 'final_resolved')
+        resolve = self.bound_archive.source_file if bound else self.motor.archive_file
+        route = ('/api/workbench/waveforms/bound-archive/' if bound else '/api/workbench/motor/archive/')
+        url_prefix = route + quote(case, safe='') + '/files/'
+        names = {key: prefix+'_'+relative for key, relative in FILES.items()}
+        if names['solid_loss'] not in row['files']:
+            del names['solid_loss']
+        paths = {key: resolve(case, name) for key, name in names.items()}
+        record = dict(dataset=dataset, case=case, material=case,
+            model_version=BOUND_VERSION if bound else FINAL_VERSION, measurement_protocol='v8_2_cycle1',
+            metrics=row['metrics'], files={k: url_prefix+quote(name, safe='/') for k, name in names.items()},
+            legacy_protocol_alias=None)
+        if bound:
+            record.update(source_version='V8_2/'+prefix, waveform_source_files=names)
+            if 'report_binding' in row:
+                record['report_binding'] = row['report_binding']
+                record['binding_evidence'] = {
+                    name: dict(url=url_prefix+quote(name, safe='/'), sha256=row['files'][name]['sha256'])
+                    for name in BINDING_PROOFS
+                }
+        return paths, record
+
     def _paths(self, dataset, case):
         if not isinstance(case, str):
             raise ValueError('无效算例 ID')
-        if dataset == 'v8_2_archive':
-            source = self.motor.archive_sources(case)
-            paths = {}
-            for key, relative in FILES.items():
-                name = 'final_resolved_'+relative
-                if key == 'solid_loss' and name not in source:
-                    continue
-                paths[key] = self.motor.archive_file(case, name)
-            rows = {r['case']: r for r in self.motor.archived_results()}
-            record = rows[case]
-            if not record['csv_verified']:
-                raise ValueError(record.get('reason') or '该 final 版本没有完整官方 CSV')
-            links = {k: '/api/workbench/motor/archive/'+quote(case, safe='')+'/files/'+
-                     quote(p.relative_to(p.parents[1]).as_posix(), safe='/') for k, p in paths.items()}
-            return paths, dict(dataset=dataset, case=case, material=case,
-                model_version='V8_2/final_resolved', measurement_protocol='v8_2_cycle1',
-                metrics=record['metrics'], files=links, legacy_protocol_alias=None)
+        if dataset in (FINAL_ARCHIVE, BOUND_ARCHIVE):
+            return self._archive_paths(dataset, case)
         if not isinstance(dataset, str) or not re.fullmatch(r'scan_[0-9a-f]{12}', dataset):
             raise ValueError('请选择当前目录内的官方 V8_2 数据集')
         if not re.fullmatch(r'case_\d{2}', case):
@@ -228,6 +262,12 @@ class MotorWaveforms:
                     raw = path.read_bytes()
                     if hashlib.sha256(raw).hexdigest() != r['csv_sha256'][name]:
                         raise ValueError('官方文件在下载准备期间改变')
-                    bundle.writestr(r['dataset']+'/'+r['case']+'/'+path.name, raw)
+                    actual = r.get('waveform_source_files', {}).get(name, path.name)
+                    bundle.writestr(r['dataset']+'/'+r['case']+'/'+actual, raw)
+                for name, proof in r.get('binding_evidence', {}).items():
+                    raw = self.bound_archive.source_file(r['case'], name).read_bytes()
+                    if hashlib.sha256(raw).hexdigest() != proof['sha256']:
+                        raise ValueError('报告绑定证据在下载准备期间改变')
+                    bundle.writestr(r['dataset']+'/'+r['case']+'/'+name, raw)
         output.seek(0)
         return output

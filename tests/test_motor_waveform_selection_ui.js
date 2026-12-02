@@ -22,10 +22,10 @@ const baseCatalog=()=>({errors:[],datasets:[
  {id:'scan_aaaaaaaaaaaa',version:'NewModel',measurement_protocol:'cycle',cases:['a','b'].map(id=>({id,material:'New '+id,available:true,accepted:true}))}
 ]});
 const comparison=selection=>({model_version:selection[0].dataset==='v8_2_archive'?'OldModel':'NewModel',measurement_protocol:'cycle',records:selection.map(s=>({...s,material:s.case,accepted:true,time_ms:[0,10],selected_window_ms:[0,10],series:{torque:[1,2],core_loss:[3,4],copper_loss:[5,6]},metrics:{T_avg_Nm:1.5,K_T_ripple_pct:66.6,P_Fe_W:3.5,P_Cu_W:5.5,eta_estimate_pct:90,efficiency_scope:'original'},files:{torque:'/raw.csv'},csv_sha256:{torque:'original-hash'}}))});
-function harness(catalog=baseCatalog()){
+function harness(catalog=baseCatalog(),search=''){
  const nodes=new Map(),calls=[],handlers=new Map(),state={catalog};const el=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id)};
  const document={getElementById:el,createElement:()=>new Element('a'),body:new Element('body')};
- const context=vm.createContext({document,window:{document,addEventListener:()=>{}},setTimeout:()=>0,URL:{createObjectURL:()=>'/mock.zip',revokeObjectURL:()=>{}},fetch:async(url,options={})=>{
+ const context=vm.createContext({document,window:{document,location:{search},addEventListener:()=>{}},URLSearchParams,setTimeout:()=>0,URL:{createObjectURL:()=>'/mock.zip',revokeObjectURL:()=>{}},fetch:async(url,options={})=>{
   const route=url.replace('/api/workbench/waveforms/',''),body=options.body?JSON.parse(options.body):undefined;calls.push({route,method:options.method||'GET',body});
   let value=handlers.has(route)?await handlers.get(route)(body):route==='catalog'?clone(state.catalog):route==='compare'?comparison(body.selection):{};
   return {ok:value?.ok!==false,json:async()=>clone(value?.ok===false?value.data:value),blob:async()=>({})};
@@ -37,6 +37,17 @@ function harness(catalog=baseCatalog()){
 }
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}};
 (async()=>{
+ const data=baseCatalog(),dataset='v8_2_bound_archive',frame='Bound | cycle';
+ data.datasets.splice(1,0,{id:dataset,version:'Bound',label:'绑定原库',measurement_protocol:'cycle',
+  cases:[{id:'author_base',material:'M-6',available:true,source_version:'V8_2/final_resolved'},
+         {id:'author_candidate',material:'23ZDKH75',available:true,source_version:'V8_2/clean_resolved2'}]});
+ const linked=harness(data,'?dataset='+dataset);await linked.ready();
+ assert.equal(linked.el('frame').value,frame);assert.match(linked.el('frame').innerHTML,/绑定原库/);
+ assert.match(linked.el('cases').innerHTML,/V8_2\/clean_resolved2/);
+ assert.deepEqual(linked.selected(),[{dataset,case:'author_base'},{dataset,case:'author_candidate'}]);
+ const missing=harness(baseCatalog(),'?dataset='+dataset);await missing.ready();
+ assert.equal(missing.el('frame').value,'');assert.equal(missing.el('compare').disabled,true);
+ assert.match(missing.el('selectionNotice').textContent,/v8_2_bound_archive/);
  const h=harness();await h.ready();assert.equal(h.el('frame').value,newFrame);assert.equal(h.selected().length,2);
  h.frame(archiveFrame);h.choose([0]);await h.refresh();assert.equal(h.el('frame').value,archiveFrame,'catalog refresh must retain chosen model and protocol');
  assert.deepEqual(h.selected(),[{dataset:'v8_2_archive',case:'a'}]);assert.match(h.el('selectionNotice').textContent,/保留 1/);
