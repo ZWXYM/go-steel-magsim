@@ -48,16 +48,44 @@
    frameChanged(hadCatalog?{keepSelection,previousFrame}:{dataset:requested,previousFrame:missing?requested:''});
   }catch(e){$('error').textContent='目录刷新失败，保留上次选择：'+e.message}finally{busy=false;controls()}
  }
- function drawAll(){if(!current)return;for(const channel of ['torque','core_loss','copper_loss','solid_loss']){const svg=$(channel),plot=plotData(current.records,channel,$('full').checked);if(channel==='solid_loss')$('solidPanel').hidden=!plot.lines.length;const width=Math.max(300,svg.clientWidth||560);svg.setAttribute('viewBox',`0 0 ${width} 300`);svg.innerHTML=chartMarkup(plot,width);svg.onmousemove=event=>{if(!plot.lines.length)return;const rect=svg.getBoundingClientRect(),t=plot.start+(event.clientX-rect.left-62)* (plot.stop-plot.start)/(rect.width-78);$(channel+'Probe').textContent=plot.lines.map(line=>{const point=line.points.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return line.record.material+'：'+number(point.v)+' @ '+number(point.t)+' ms'}).join(' · ')};svg.onmouseleave=()=>{$(channel+'Probe').textContent=''}}}
+ function drawAll(){
+  if(!current)return;
+  const phase=$('drivePhase').value||'current_1';
+  const panels=[
+   ['torque','torque'],['core_loss','core_loss'],['copper_loss','copper_loss'],
+   ['solid_loss','solid_loss','solidPanel'],[phase,'driveCurrent','drivePanel']
+  ];
+  for(const [channel,id,panel] of panels){
+   const svg=$(id),plot=plotData(current.records,channel,$('full').checked);
+   if(panel)$(panel).hidden=!plot.lines.length;
+   const width=Math.max(300,svg.clientWidth||560);
+   svg.setAttribute('viewBox',`0 0 ${width} 300`);
+   svg.innerHTML=chartMarkup(plot,width);
+   svg.onmousemove=event=>{
+    if(!plot.lines.length)return;
+    const rect=svg.getBoundingClientRect(),t=plot.start+(event.clientX-rect.left-62)*(plot.stop-plot.start)/(rect.width-78);
+    $(id+'Probe').textContent=plot.lines.map(line=>{
+     const point=line.points.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);
+     return line.record.material+'：'+number(point.v)+' @ '+number(point.t)+' ms';
+    }).join(' · ');
+   };
+   svg.onmouseleave=()=>{$(id+'Probe').textContent=''};
+  }
+  const comparison=current.drive_current_comparison,label=$('driveSummary');
+  if(!comparison){label.textContent='';return}
+  const spans=comparison.max_between_cases_A;
+  label.textContent=`${comparison.available_cases.length}/${comparison.selection_count} 案有官方电流原表`+
+    (spans?' · 所示相案间最大差 '+Number(spans[phase].toPrecision(4))+' A':'');
+ }
  function sourceMarkup(r){
   const headings=`<p><strong>${esc(r.dataset)} / ${esc(r.case)}</strong>${r.source_version?' · 实际 CSV '+esc(r.source_version):''}</p>`;
-  const files=Object.entries(r.files).map(([k,url])=>`<p><a href="${esc(url)}">${esc(k)} 原CSV</a> <code>${esc(r.csv_sha256[k])}</code></p>`).join('');
+  const files=Object.entries(r.files).map(([k,url])=>`<p><a href="${esc(url)}">${esc(k==='drive_current'?'三相电流':k)} 原CSV</a> <code>${esc(r.csv_sha256[k])}</code></p>`).join('');
   const proofs=Object.entries(r.binding_evidence||{}).map(([name,proof])=>`<p><a href="${esc(proof.url)}">${esc(name)}</a> <code>${esc(proof.sha256)}</code></p>`).join('');
   return headings+files+(proofs?'<p>两份原报告字节一致，来源核对文件如下。</p>'+proofs:'')+
-    `<pre>${esc(r.metrics.efficiency_scope)}${r.legacy_protocol_alias?'\n历史协议别名：'+esc(r.legacy_protocol_alias):''}</pre>`;
+    `<pre>${esc(r.metrics.efficiency_scope)}${r.legacy_protocol_alias?'\n历史协议别名：'+esc(r.legacy_protocol_alias):''}${r.drive_current_error?'\n官方电流：'+esc(r.drive_current_error):''}</pre>`;
  }
  function render(){const rows=current.records;$('result').hidden=false;$('scope').textContent=current.model_version+' · '+current.measurement_protocol+' · '+rows.length+'案 · 新求解0';$('legend').innerHTML=rows.map((r,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${esc(r.material)} (${esc(r.case)})</span>`).join('');$('metrics').innerHTML='<table><tr><th>算例</th><th>转矩 N·m</th><th>原峰峰值脉动 %</th><th>时间加权 RMS 脉动 %</th><th>铁损 W</th><th>铜损 W</th><th>效率估计 %</th><th>指标周期 ms</th><th>原数值筛查</th></tr>'+rows.map(r=>`<tr><td>${esc(r.material)}<br><span class="muted">${esc(r.dataset)} / ${esc(r.case)}</span></td><td>${number(r.metrics.T_avg_Nm)}</td><td>${number(r.metrics.K_T_ripple_pct)}</td><td>${number(r.window_ripple?.rms_pct_of_time_mean)}</td><td>${number(r.metrics.P_Fe_W)}</td><td>${number(r.metrics.P_Cu_W)}</td><td>${number(r.metrics.eta_estimate_pct)}</td><td>${r.selected_window_ms.map(number).join('–')}</td><td>${r.accepted?'通过':'未通过，原波形保留'}</td></tr>`).join('')+'</table>';$('sources').innerHTML=rows.map(sourceMarkup).join('');drawAll()}
  async function compare(){if(busy||!chosen.length)return;const snapshot=selection(),token=revision;busy=true;$('error').textContent='';controls();try{const result=await api('compare',{selection:snapshot});if(token!==revision)return;current=result;activeSelection=snapshot;render()}catch(e){current=null;activeSelection=null;$('result').hidden=true;$('error').textContent=e.message}finally{busy=false;controls()}}
  async function download(){if(busy||!activeSelection)return;busy=true;controls();try{const r=await fetch('/api/workbench/waveforms/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selection:activeSelection})});if(!r.ok){const v=await r.json();throw Error(v.error||'下载失败')}const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='official_motor_waveforms.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){$('error').textContent=e.message}finally{busy=false;controls()}}
- $('refresh').addEventListener('click',refresh);$('frame').addEventListener('change',frameChanged);$('compare').addEventListener('click',compare);$('download').addEventListener('click',download);$('full').addEventListener('change',drawAll);root.addEventListener('resize',drawAll);refresh();
+ $('refresh').addEventListener('click',refresh);$('frame').addEventListener('change',frameChanged);$('compare').addEventListener('click',compare);$('download').addEventListener('click',download);$('full').addEventListener('change',drawAll);$('drivePhase').addEventListener('change',drawAll);root.addEventListener('resize',drawAll);refresh();
 })(typeof window==='object'?window:globalThis);

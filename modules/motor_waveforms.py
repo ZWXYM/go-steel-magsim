@@ -26,7 +26,13 @@ LEGACY_PROTOCOL = 'v8_2_torque_all_core_drop_first_copper_all_v1'
 FILES = {'torque': 'reports/Torque Plots.csv',
          'core_loss': 'maxwell_reports/CoreLoss.csv',
          'copper_loss': 'maxwell_reports/StrandedLoss.csv',
-         'solid_loss': 'maxwell_reports/SolidLoss.csv'}
+         'solid_loss': 'maxwell_reports/SolidLoss.csv',
+         'drive_current': 'reports/Drive Current Plots.csv'}
+OPTIONAL_FILES = ('solid_loss', 'drive_current')
+CURRENT_CHANNELS = {
+    f'current_{i}': f'InputCurrent(WG_Ph{i}_P1)' for i in (1, 2, 3)
+}
+TIME_UNITS_MS = {'s':1000, 'ms':1, 'us':.001, 'ns':1e-6}
 
 
 def waveform_rms(time_ms, torque_Nm, window_ms):
@@ -51,6 +57,27 @@ def waveform_rms(time_ms, torque_Nm, window_ms):
     relative = 100*(rms/abs(average)) if average else None
     return dict(time_mean_Nm=average, rms_Nm=rms, n_samples=len(t),
                 rms_pct_of_time_mean=relative if relative is not None and np.isfinite(relative) else None)
+
+
+def read_drive_current(path, time_ms):
+    headers, values = numeric_csv(path)
+    axis = next((column for column in headers if column.startswith('Time [')), None)
+    if axis is None:
+        raise ValueError('电流报告缺少官方时间列')
+    timestamps = values(axis)*unit(axis, TIME_UNITS_MS)
+    if len(timestamps)!=len(time_ms) or not np.allclose(timestamps,time_ms,atol=1e-7,rtol=1e-8):
+        raise ValueError('原生三相电流与转矩的时间网格不同')
+    series = {}
+    for channel, quantity in CURRENT_CHANNELS.items():
+        columns = [column for column in headers if column.split(' [',1)[0]==quantity]
+        if len(columns)!=1:
+            raise ValueError('电流报告缺少唯一的原生相电流字段 '+quantity)
+        column = columns[0]
+        current = values(column)*unit(column, {'A':1,'mA':1e-3,'kA':1e3,'uA':1e-6,'µA':1e-6})
+        if not np.isfinite(current).all():
+            raise ValueError('原生相电流包含无效值')
+        series[channel] = current.tolist()
+    return series
 
 
 class MotorWaveforms:
@@ -119,8 +146,8 @@ class MotorWaveforms:
         route = ('/api/workbench/waveforms/bound-archive/' if bound else '/api/workbench/motor/archive/')
         url_prefix = route + quote(case, safe='') + '/files/'
         names = {key: prefix+'_'+relative for key, relative in FILES.items()}
-        if names['solid_loss'] not in row['files']:
-            del names['solid_loss']
+        names = {key: name for key, name in names.items()
+                 if key not in OPTIONAL_FILES or name in row['files']}
         paths = {key: resolve(case, name) for key, name in names.items()}
         record = dict(dataset=dataset, case=case, material=case,
             model_version=BOUND_VERSION if bound else FINAL_VERSION, measurement_protocol='v8_2_cycle1',
@@ -166,7 +193,10 @@ class MotorWaveforms:
             source = (folder/name).resolve()
             if not source.is_relative_to(folder) or file_hash(source) != digest:
                 raise ValueError('官方 CSV 路径或哈希改变，停止比较')
-        paths = {k: folder/v for k, v in FILES.items() if k != 'solid_loss' or (folder/v).is_file()}
+        paths = {k: folder/v for k, v in FILES.items()
+                 if k not in OPTIONAL_FILES or (folder/v).is_file()}
+        if str(Path(FILES['drive_current'])) not in saved['csv_hashes']:
+            paths.pop('drive_current', None)
         for path in paths.values():
             if str(path.relative_to(folder)) not in saved['csv_hashes']:
                 raise ValueError('波形 CSV 未绑定到保存结果')
@@ -185,6 +215,7 @@ class MotorWaveforms:
     def _read(self, dataset, case):
         paths, record = self._paths(dataset, case)
         series, time, hashes = {}, None, {}
+        current_path = paths.pop('drive_current', None)
         for name, path in paths.items():
             before = file_hash(path)
             if before != record['metrics']['csv_hashes'].get(str(Path(FILES[name]))):
@@ -195,7 +226,7 @@ class MotorWaveforms:
             yc = next((c for c in headers if c.split(' [', 1)[0] == match), None)
             if tc is None or yc is None:
                 raise ValueError('缺少已知的官方时间或波形字段')
-            ts = values(tc)*unit(tc, {'s':1000, 'ms':1, 'us':.001, 'ns':1e-6})
+            ts = values(tc)*unit(tc, TIME_UNITS_MS)
             if time is None:
                 time = ts
             elif len(time) != len(ts) or not np.allclose(time, ts, atol=1e-7, rtol=1e-8):
@@ -205,6 +236,24 @@ class MotorWaveforms:
             if file_hash(path) != before:
                 raise ValueError('官方波形在读取期间改变')
             hashes[name] = before
+        if current_path is not None:
+            key = 'drive_current'
+            expected = record['metrics']['csv_hashes'].get(str(Path(FILES[key])))
+            if file_hash(current_path)!=expected:
+                raise ValueError('三相电流与已核对指标的源哈希不符')
+            try:
+                current = read_drive_current(current_path, time)
+            except (OSError, ValueError) as error:
+                record['drive_current_error'] = str(error)
+                record['files'].pop(key)
+                if 'waveform_source_files' in record:
+                    record['waveform_source_files'].pop(key)
+            else:
+                if file_hash(current_path)!=expected:
+                    raise ValueError('官方电流在读取期间改变')
+                paths[key] = current_path
+                hashes[key] = expected
+                series.update(current)
         record.update(time_ms=time.tolist(), series=series, csv_sha256=hashes,
                       selected_window_ms=record['metrics']['selected_window_ms'],
                       accepted=record['metrics']['accepted'])
@@ -240,6 +289,15 @@ class MotorWaveforms:
             model_version=records[0]['model_version'], measurement_protocol=records[0]['measurement_protocol'],
             scope='Official raw CSV, no smoothing or resampling; same model/protocol/time grid',
             new_native_solves=0, raw_results_changed=False)
+        with_current = [row for row in records if 'drive_current' in row['files']]
+        if with_current:
+            differences = None
+            if len(with_current)>1:
+                differences = {key: float(np.max(np.ptp([r['series'][key] for r in with_current], axis=0)))
+                               for key in CURRENT_CHANNELS}
+            payload['drive_current_comparison'] = dict(
+                available_cases=[dict(dataset=r['dataset'],case=r['case']) for r in with_current],
+                selection_count=len(records), max_between_cases_A=differences)
         return payload, sources
 
     def export(self, data):
@@ -257,6 +315,16 @@ class MotorWaveforms:
         with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as bundle:
             bundle.writestr('comparison.json', json.dumps(payload,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
             bundle.writestr('comparison.csv', '\ufeff'+stream.getvalue())
+            if 'drive_current_comparison' in payload:
+                current_stream = io.StringIO(newline='')
+                current_writer = csv.writer(current_stream)
+                current_writer.writerow(['dataset','case','material','time_ms','phase_1_A','phase_2_A','phase_3_A'])
+                for r in payload['records']:
+                    if 'drive_current' in r['files']:
+                        for i, t in enumerate(r['time_ms']):
+                            current_writer.writerow([r['dataset'],r['case'],r['material'],t,
+                                *[r['series'][channel][i] for channel in CURRENT_CHANNELS]])
+                bundle.writestr('drive_currents.csv', '\ufeff'+current_stream.getvalue())
             for r, paths in zip(payload['records'], sources):
                 for name, path in paths.items():
                     raw = path.read_bytes()

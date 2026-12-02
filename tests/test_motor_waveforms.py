@@ -62,6 +62,60 @@ class MotorWaveformTests(unittest.TestCase):
         self.assertIsNone(centered['rms_pct_of_time_mean'])
         self.assertIsNone(waveform_rms([0, 10], [0, 1], [0, 1]))
 
+    @staticmethod
+    def write_current(folder, offset=0, wrong_grid=False):
+        path = folder/'reports/Drive Current Plots.csv'
+        columns = [f'InputCurrent(WG_Ph{i}_P1) [mA]' for i in (1,2,3)]
+        with path.open('w',newline='',encoding='utf8') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['Time [us]',*columns])
+            for i,t in enumerate(np.linspace(0,10000,31)):
+                writer.writerow([t+int(wrong_grid),100*i+offset, -200*i,300*i-offset])
+        return path
+
+    def test_optional_current_uses_bound_original_grid_units_and_download(self):
+        second = 'scan_abcdef123456'
+        source = self.make_job(second)
+        p = self.write_current(self.case)
+        q = self.write_current(source,offset=250)
+        for directory in (self.case,source):
+            write_json(directory/'result.json',collect_metrics(directory))
+        selection = dict(selection=[*self.selection['selection'],dict(dataset=second,case='case_01')])
+        payload,_ = self.manager.compare(selection)
+        old,new = payload['records']
+        self.assertEqual(old['series']['current_1'][-1],3.0)
+        self.assertEqual(new['series']['current_3'][0],-.25)
+        summary = payload['drive_current_comparison']
+        self.assertEqual(summary['available_cases'],selection['selection'])
+        self.assertEqual(summary['selection_count'],2)
+        for channel, target in [('current_1',.25),('current_2',0.0),('current_3',.25)]:
+            self.assertAlmostEqual(summary['max_between_cases_A'][channel],target)
+        with zipfile.ZipFile(self.manager.export(selection)) as bundle:
+            rows=list(csv.DictReader(io.StringIO(bundle.read('drive_currents.csv').decode('utf-8-sig'))))
+            self.assertEqual(len(rows),62)
+            self.assertEqual(float(rows[-1]['phase_3_A']),8.75)
+            for job,path in [(self.job,p),(second,q)]:
+                self.assertEqual(bundle.read(job+'/case_01/Drive Current Plots.csv'),path.read_bytes())
+        p.write_bytes(p.read_bytes()+b'\n')
+        with self.assertRaisesRegex(ValueError,'哈希'):
+            self.manager.compare(selection)
+
+    def test_unbound_or_wrong_grid_current_does_not_replace_valid_torque(self):
+        p = self.write_current(self.case)
+        payload,_ = self.manager.compare(self.selection)
+        self.assertNotIn('drive_current_comparison',payload)
+        self.assertNotIn('drive_current',payload['records'][0]['files'])
+        self.write_current(self.case,wrong_grid=True)
+        write_json(self.case/'result.json',collect_metrics(self.case))
+        payload,_ = self.manager.compare(self.selection)
+        row = payload['records'][0]
+        self.assertIn('时间网格',row['drive_current_error'])
+        self.assertEqual(len(row['series']['torque']),31)
+        self.assertNotIn('drive_current',row['files'])
+        with zipfile.ZipFile(self.manager.export(self.selection)) as bundle:
+            self.assertNotIn('drive_currents.csv',bundle.namelist())
+            self.assertNotIn(self.job+'/case_01/'+p.name,bundle.namelist())
+
     def test_raw_units_loss_start_row_and_metrics_unchanged(self):
         result,_=self.manager.compare(self.selection)
         r=result['records'][0]
