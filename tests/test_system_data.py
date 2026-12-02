@@ -99,6 +99,31 @@ class SystemDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'字节已改变'):self.store.read(record['id'])
         self.assertEqual(sum(row['readable'] for row in self.store.records()),0)
 
+    def test_inventory_reuses_verification_only_for_identical_archive_bytes(self):
+        record = self.store.register(self.source, 'saved report')
+        reopened = WorkpackStore(self.store.storage)
+        folder = reopened.folder(record['id'])
+        archive_path = folder / 'package.zip'
+        blob = archive_path.read_bytes()
+        with patch('modules.system_data.verify_package', wraps=verify_package) as verify:
+            self.assertEqual(reopened.records(), [dict(record, readable=True)])
+            self.assertEqual(reopened.read(record['id']), (record, blob))
+            verify.assert_called_once_with(blob)
+
+            metadata_path = folder / 'record.json'
+            metadata_path.write_bytes(json_bytes(dict(record, member_count=record['member_count'] + 1)))
+            with self.assertRaisesRegex(ValueError, '实际内容不符'):
+                reopened.read(record['id'])
+            metadata_path.write_bytes(json_bytes(record))
+
+            original_stat = archive_path.stat()
+            archive_path.write_bytes(bytes([blob[0] ^ 1]) + blob[1:])
+            os.utime(archive_path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+            with self.assertRaisesRegex(ValueError, '字节已改变'):
+                reopened.read(record['id'])
+            self.assertFalse(reopened.records()[0]['readable'])
+            verify.assert_called_once_with(blob)
+
     def test_wrong_record_identity_and_arbitrary_paths_never_resolve_other_packages(self):
         record=self.store.register(self.source,'good')
         for artifact in ('../private','pack_aaaaaaaaaaaaaaaa/../../outside','no-package'):
@@ -155,6 +180,21 @@ class SystemDataTests(unittest.TestCase):
             self.assertEqual(index.status_code,200);self.assertEqual(index.json['packages'][0]['sha256'],record['sha256'])
             self.assertEqual(index.json['counts']['row_count'],4)
         self.assertEqual(before,{p.relative_to(self.root).as_posix():p.read_bytes() for p in self.root.rglob('*') if p.is_file()})
+
+    def test_exact_workpack_page_verifies_only_requested_archive(self):
+        record = self.store.register(self.source, '唯一工作包', '单独打开')
+        app = Flask('exact workpack', template_folder=str(PROJECT/'templates'))
+        app.register_blueprint(create_system_data_routes(self.data))
+        client = app.test_client()
+        with patch.object(self.data.packages, 'records', side_effect=AssertionError('No full catalog')), \
+                patch.object(self.data, 'snapshot', side_effect=AssertionError('No motor or calibration scan')):
+            response = client.get('/system-data?package='+record['id'])
+        page = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('唯一工作包', page)
+        self.assertIn('/api/workbench/system-data/packages/'+record['id']+'/download', page)
+        self.assertIn('/system-data#saved-workpacks', page)
+        self.assertNotIn('system_data.js', page)
 
     def test_saved_package_catalog_does_not_open_motor_data_and_core_can_skip_it(self):
         record=self.store.register(self.source,'保存工作包')

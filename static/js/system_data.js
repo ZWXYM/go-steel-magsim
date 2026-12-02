@@ -25,14 +25,34 @@
  function element(tag,text,className){const node=root.document.createElement(tag);if(text!==undefined)node.textContent=String(text);if(className)node.className=className;return node}
  function link(text,href){const node=element('a',text,'download');node.href=href;return node}
  function empty(node,text){node.replaceChildren(element('li',text,'muted'))}
+ const packageSearch=$('dataPackageSearch');
+ let savedPackages=null;
  function packages(rows){
-  const list=$('dataPackages');list.replaceChildren();if(!rows.length){empty(list,'尚未注册完整工作包；下方已保存数据集仍可直接下载。');return}
-  for(const row of rows){
+  savedPackages=rows;
+  renderPackages();
+ }
+ function renderPackages(){
+  if(savedPackages===null)return;
+  const query=(packageSearch?.value||'').trim().toLowerCase();
+  let matches=savedPackages;
+  if(validPack(query))matches=savedPackages.filter(row=>row.id===query);
+  else if(query)matches=savedPackages.filter(row=>[row.title,row.id,row.source_filename]
+   .some(value=>typeof value==='string'&&value.toLowerCase().includes(query)));
+  const count=matches.filter(row=>row.readable&&validPack(row.id)).length,status=$('dataPackageStatus');
+  if(status)status.textContent=query?'匹配 '+matches.length+' / '+savedPackages.length+' 份工作包，可读取 '+count+' 份。':
+   '可读取 '+count+' / '+savedPackages.length+' 份保存工作包。';
+  const list=$('dataPackages');list.replaceChildren();
+  if(!matches.length){
+   empty(list,query?'没有匹配的工作包。':'尚未注册完整工作包；下方已保存数据集仍可直接下载。');
+   return;
+  }
+  for(const row of matches){
    const item=element('li');list.append(item);
    if(!row.readable||!validPack(row.id)){item.append(element('strong',row.id),element('p','数据包暂不可读取：'+(row.error||'编号不符'),'error'));continue}
-   item.append(element('strong',row.title),element('small',row.created_utc+' · '+row.member_count+' 文件 · '+row.bytes+' 字节 · 冻结快照'));
+   item.append(element('strong',row.title),element('small',row.id+' · '+row.created_utc+' · '+row.member_count+' 文件 · '+row.bytes+' 字节'));
    item.append(element('p',row.description),element('span','SHA-256：'+row.sha256,'sha'));
-   item.append(link('下载完整工作包','/api/workbench/system-data/packages/'+row.id+'/download'));
+   item.append(link('工作包详情','/system-data?package='+row.id),
+    link('下载完整工作包','/api/workbench/system-data/packages/'+row.id+'/download'));
    const view=packageViews.get(row.source_filename)||candidateViews.get(row.source_filename);
    if(view)item.append(link(view[0],view[1]+row.id));
   }
@@ -186,13 +206,13 @@
  }
  async function readPackages(){
   const status=$('dataPackageStatus');
+  savedPackages=null;
   $('dataPackages').replaceChildren();if(status)status.textContent='正在核对已登记工作包…';
   try{
    const response=await fetch('/api/workbench/system-data/packages',{method:'GET',cache:'no-store'}),data=await response.json();
    if(!response.ok)throw Error(data.error||'读取失败');
    if(data.schema!=='go_steel_saved_workpacks_v1'||!Array.isArray(data.packages))throw Error('工作包清单格式不符');
    packages(data.packages);
-   if(status)status.textContent='可读取 '+data.packages.filter(row=>row.readable&&validPack(row.id)).length+' / '+data.packages.length+' 份保存工作包。';
    return data.packages;
   }catch(error){
    if(status)status.textContent='工作包清单暂不可读取：'+error.message;
@@ -209,7 +229,7 @@
    calibrations(data.calibrations);datasets(data.datasets);
    const saved=await packageRead;
    if(saved===null&&Array.isArray(data.packages)&&data.packages.length){
-    packages(data.packages);if($('dataPackageStatus'))$('dataPackageStatus').textContent='已从完整清单读取保存工作包。';
+    packages(data.packages);
    }
    data.packages=saved??(Array.isArray(data.packages)?data.packages:[]);
    buildOptions(data);catalog=data;comparisonOptions(data.calibrations);
@@ -223,5 +243,6 @@
   $('compareCalibrations').addEventListener('click',compareSavedCalibrations);
   $('compareBaseline').addEventListener('change',clearComparison);$('compareCandidate').addEventListener('change',clearComparison);
  }
+ packageSearch?.addEventListener('input',renderPackages);
  refresh();
 })(typeof window==='object'?window:globalThis);

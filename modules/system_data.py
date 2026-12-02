@@ -88,6 +88,7 @@ def verify_package(blob):
 class WorkpackStore:
     def __init__(self, storage):
         self.storage = Path(storage).resolve()
+        self._verified_contents = {}
 
     def folder(self, artifact):
         if not isinstance(artifact, str) or not PACK_ID.fullmatch(artifact):
@@ -149,13 +150,21 @@ class WorkpackStore:
                 or not isinstance(record.get('title'), str) or not record['title'].strip()
                 or not isinstance(record.get('description'), str) or not isinstance(record.get('created_utc'), str)):
             raise ValueError('数据包登记身份不符')
+        expected_size = record.get('bytes')
+        if type(expected_size) is not int or not 0 < expected_size <= MAX_PACKAGE_BYTES:
+            raise ValueError('数据包登记大小不符')
         with (folder / 'package.zip').open('rb') as stream:
-            blob = stream.read(MAX_PACKAGE_BYTES + 1)
-        if sha256(blob) != record['sha256'] or len(blob) != record.get('bytes'):
+            blob = stream.read(expected_size + 1)
+        checksum = sha256(blob)
+        if checksum != record['sha256'] or len(blob) != expected_size:
             raise ValueError('已登记数据包字节已改变')
-        verified = verify_package(blob)
+        # The same full digest identifies the previously inspected archive, independent of file timestamps.
+        verified = self._verified_contents.get(checksum)
+        if verified is None:
+            verified = verify_package(blob)
         if any(record.get(key) != value for key, value in verified.items()):
             raise ValueError('数据包登记与实际内容不符')
+        self._verified_contents[checksum] = verified
         return record, blob
 
     def records(self):
@@ -241,7 +250,13 @@ def create_system_data_routes(data):
 
     @bp.get('/system-data')
     def page():
-        return render_template('system_data.html')
+        selected = request.args.getlist('package')
+        if not selected:
+            return render_template('system_data.html')
+        if len(selected) != 1:
+            raise ValueError('请选择一个工作包编号')
+        record, _ = data.packages.read(selected[0])
+        return render_template('system_data.html', focused_package=record)
 
     @bp.get('/api/workbench/system-data')
     def snapshot():
