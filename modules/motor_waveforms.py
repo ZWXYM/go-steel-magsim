@@ -24,6 +24,30 @@ FILES = {'torque': 'reports/Torque Plots.csv',
          'solid_loss': 'maxwell_reports/SolidLoss.csv'}
 
 
+def waveform_rms(time_ms, torque_Nm, window_ms):
+    time = np.asarray(time_ms, dtype=float)
+    torque = np.asarray(torque_Nm, dtype=float)
+    start, stop = window_ms
+    selected = (time >= start-1e-7) & (time <= stop+1e-7)
+    t, y = time[selected], torque[selected]
+    if len(t) < 2 or not np.isfinite(t).all() or not np.isfinite(y).all():
+        return None
+    widths = np.diff(t)
+    if np.any(widths <= 0):
+        return None
+    weights = widths / (t[-1]-t[0])
+    with np.errstate(over='ignore', invalid='ignore'):
+        average = float(np.dot(weights, y[:-1]*.5 + y[1:]*.5))
+        left, right = y[:-1]-average, y[1:]-average
+        integral = float(np.dot(weights, (left**2+left*right+right**2)/3))
+    if not np.isfinite(average) or not np.isfinite(integral) or integral < 0:
+        return None
+    rms = integral**.5
+    relative = 100*(rms/abs(average)) if average else None
+    return dict(time_mean_Nm=average, rms_Nm=rms, n_samples=len(t),
+                rms_pct_of_time_mean=relative if relative is not None and np.isfinite(relative) else None)
+
+
 class MotorWaveforms:
     def __init__(self, motor):
         self.motor = motor
@@ -150,6 +174,7 @@ class MotorWaveforms:
         record.update(time_ms=time.tolist(), series=series, csv_sha256=hashes,
                       selected_window_ms=record['metrics']['selected_window_ms'],
                       accepted=record['metrics']['accepted'])
+        record['window_ripple'] = waveform_rms(time, series['torque'], record['selected_window_ms'])
         record['metrics'] = {k: v for k, v in record['metrics'].items()
                              if k not in ('model_physics_audit', 'comparison_eligibility')}
         return record, paths

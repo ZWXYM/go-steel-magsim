@@ -16,7 +16,7 @@ from flask import Flask
 
 PROJECT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(PROJECT))
-from modules.motor_waveforms import MotorWaveforms
+from modules.motor_waveforms import MotorWaveforms, waveform_rms
 from modules.motor_workbench import MotorWorkbench,collect_metrics,write_json
 from modules.workbench_routes import create_workbench
 from test_workbench import csv_fixture
@@ -52,6 +52,16 @@ class MotorWaveformTests(unittest.TestCase):
                    cases=[dict(id='case_01',material='fixture')]))
         return case
 
+    def test_rms_uses_elapsed_time_and_preserves_zero_mean(self):
+        result = waveform_rms([0, 2, 10], [0, 2, 10], [0, 10])
+        self.assertAlmostEqual(result['time_mean_Nm'], 5)
+        self.assertAlmostEqual(result['rms_Nm'], (100/12)**.5)
+        self.assertAlmostEqual(result['rms_pct_of_time_mean'], 20*(100/12)**.5)
+        centered = waveform_rms([0, 10], [-1, 1], [0, 10])
+        self.assertAlmostEqual(centered['rms_Nm'], (1/3)**.5)
+        self.assertIsNone(centered['rms_pct_of_time_mean'])
+        self.assertIsNone(waveform_rms([0, 10], [0, 1], [0, 1]))
+
     def test_raw_units_loss_start_row_and_metrics_unchanged(self):
         result,_=self.manager.compare(self.selection)
         r=result['records'][0]
@@ -59,6 +69,7 @@ class MotorWaveformTests(unittest.TestCase):
         self.assertEqual(r['series']['core_loss'][0],0)
         self.assertEqual(r['series']['core_loss'][1],1)
         self.assertEqual(r['series']['copper_loss'][0],31)
+        self.assertIsNotNone(r['window_ripple']['rms_Nm'])
         self.assertAlmostEqual(r['metrics']['P_Fe_W'],1)
         self.assertAlmostEqual(r['metrics']['P_Cu_W'],1)
         self.assertNotIn('solid_loss',r['series'])
