@@ -131,7 +131,12 @@ class NativeLoopContracts(unittest.TestCase):
             self.assertEqual(report['new_MuMax_solves'],0)
             self.assertEqual(sum(g['unknown_torque_grains'] for g in report['summaries']),64)
             integrity=json.loads((out/'source_integrity.json').read_text())
-            self.assertEqual(integrity['files_checked'],525)
+            self.assertEqual(integrity['files_checked'],len(integrity['sha256']))
+            status=json.loads((ROOT/'calibration/pilot_20261003_n8/run_status.json').read_text(encoding='utf-8'))
+            self.assertEqual(len(status['jobs']),64)
+            for job in status['jobs']:
+                self.assertEqual(integrity['sha256'][job['script']],job['script_sha256'])
+                self.assertEqual(integrity['sha256'][job['output']+'/table.txt'],job['table_sha256'])
             self.assertTrue(integrity['unchanged'])
             with self.assertRaises(ValueError):
                 prepare(ROOT,out)

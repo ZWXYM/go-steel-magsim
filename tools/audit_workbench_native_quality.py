@@ -16,21 +16,50 @@ from modules.native_quality import VERSION,digest
 from tools.run_calibration_pilot import write_json,write_csv
 
 
+def verify_archived_inputs(root, inventory):
+    """Require the native and calibration bytes bound by the archived study."""
+    archive = root/'calibration/workbench_quality_20261005/source_integrity.json'
+    if not archive.is_file():
+        archive = root/'calibration/diagnostics/workbench_quality_20261005/release_final/source_integrity.json'
+    expected = json.loads(archive.read_text(encoding='utf-8'))['sha256']
+    pilot = inventory['pilot']
+    for name in ('manifest.json', 'run_status.json'):
+        if name not in pilot or pilot[name] != expected['pilot'][name]:
+            raise ValueError('Frozen pilot input differs: '+name)
+    manifest = json.loads((root/'calibration/pilot_20261003_n8/manifest.json').read_text(encoding='utf-8'))
+    pilot_inputs = {'manifest.json', 'run_status.json'}
+    for material in manifest['materials']:
+        grade = material['grade']
+        pilot_inputs.update((grade+'/orientations.csv', grade+'/raw_pair.json'))
+        pilot_inputs.update(ref['path'] for ref in material['references'].values())
+    for job in manifest['jobs']:
+        pilot_inputs.update((job['script'], job['output']+'/table.txt'))
+    groups = {'pilot': pilot_inputs, 'frozen_calibration': set(expected['frozen_calibration'])}
+    for label, names in groups.items():
+        for name in sorted(names):
+            if name not in expected[label] or inventory[label].get(name) != expected[label][name]:
+                raise ValueError(f'Frozen {label} input differs: {name}')
+    # CalibrationWorkbench.source() separately validates the current default bank
+    # against the pilot manifest and calibration schema.
+    if 'calibration_bank.json' not in pilot:
+        raise ValueError('Current calibration bank is missing')
+    return {label:len(names) for label,names in groups.items()}
+
+
 def run(root,output):
     root,output=Path(root).resolve(),Path(output).resolve()
     pilot=root/'calibration/pilot_20261003_n8'
-    if output.exists() or output==pilot or pilot in output.parents:
-        raise ValueError('Use a new evidence directory outside the immutable pilot')
     frozen=root/'calibration/generalization_20261005'
     if (frozen/'final').is_dir():
         frozen=frozen/'final'
     frozen=frozen/'cal_65e506f6e207'
+    if output.exists() or any(output.is_relative_to(path) for path in (pilot, frozen)):
+        raise ValueError('Use a new evidence directory outside the immutable sources')
     def inventory():
         return {name:{p.relative_to(base).as_posix():file_hash(p) for p in sorted(base.rglob('*')) if p.is_file()}
                 for name,base in (('pilot',pilot),('frozen_calibration',frozen))}
     before=inventory()
-    if len(before['pilot'])!=525 or len(before['frozen_calibration'])!=26:
-        raise ValueError('Expected complete frozen sources')
+    archived_inputs=verify_archived_inputs(root,before)
     output.mkdir(parents=True)
     producers=('modules/native_quality.py','modules/calibration_workbench.py','modules/maxwell_exporter.py',
         'modules/dataset_contract.py','modules/workbench_routes.py','modules/workbench_cpu_policy.py',
@@ -70,7 +99,8 @@ def run(root,output):
     if before!=after:
         raise ValueError('Frozen sources changed')
     write_json(output/'source_integrity.json',dict(unchanged=True,
-        file_counts={name:len(v) for name,v in before.items()},sha256=before))
+        file_counts={name:len(v) for name,v in before.items()},sha256=before,
+        archived_input_counts=archived_inputs))
     groups=[d for q in quality.values() for d in q['directions'].values()]
     report=dict(contract_version=VERSION,role='source_quality_and_transport_diagnostics_not_material_validation',
         native_quality_sha256=digest(quality),producer_sha256=producer_sha256,

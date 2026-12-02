@@ -176,7 +176,7 @@ class NativeQualityWorkbench(unittest.TestCase):
                     monitor.assert_called_once()
 
     def test_cpu_evidence_cli_preserves_model_sources_and_rejects_old_output(self):
-        from tools.audit_workbench_native_quality import run
+        from tools.audit_workbench_native_quality import run, verify_archived_inputs
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/'new_quality_evidence'
             with patch('subprocess.run',side_effect=AssertionError('CPU audit cannot launch native jobs')):
@@ -184,10 +184,29 @@ class NativeQualityWorkbench(unittest.TestCase):
             self.assertEqual(report['grains'],64)
             self.assertEqual(report['new_MuMax_solves'],0)
             self.assertFalse(report['model_changed'])
-            self.assertTrue(json.loads((output/'source_integrity.json').read_text())['unchanged'])
+            receipt = json.loads((output/'source_integrity.json').read_text(encoding='utf-8'))
+            self.assertTrue(receipt['unchanged'])
+            self.assertEqual(receipt['archived_input_counts'], {'pilot': 146, 'frozen_calibration': 26})
+            self.assertEqual(receipt['file_counts']['pilot'], len(receipt['sha256']['pilot']))
+            inventory = receipt['sha256']
+            missing = 'B23R075/RD/raw/grain_001.out/table.txt'
+            saved = inventory['pilot'].pop(missing)
+            inventory['pilot']['substitute.log'] = saved
+            with self.assertRaisesRegex(ValueError, 'grain_001.out/table.txt'):
+                verify_archived_inputs(ROOT, inventory)
+            inventory['pilot'][missing] = '0' * 64
+            with self.assertRaisesRegex(ValueError, 'grain_001.out/table.txt'):
+                verify_archived_inputs(ROOT, inventory)
             self.assertTrue(all(c['material_holdout_max_abs_delta_T']<=1e-12 for c in report['curve_identity']))
             with self.assertRaisesRegex(ValueError,'new evidence directory'):
                 run(ROOT,output)
+            frozen=ROOT/'calibration/generalization_20261005'
+            if (frozen/'final').is_dir():
+                frozen=frozen/'final'
+            blocked=frozen/'cal_65e506f6e207/unused_nested_quality_audit'
+            with self.assertRaisesRegex(ValueError,'new evidence directory'):
+                run(ROOT,blocked)
+            self.assertFalse(blocked.exists())
 
 
 if __name__=='__main__':

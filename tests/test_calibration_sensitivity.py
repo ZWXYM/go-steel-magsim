@@ -134,7 +134,12 @@ class SensitivityContracts(unittest.TestCase):
             self.assertEqual(len(report['folds']), 8)
             integrity = json.loads((output / 'source_integrity.json').read_text())
             self.assertTrue(integrity['unchanged'])
-            self.assertEqual(integrity['source_file_counts']['pilot'], 525)
+            pilot = ROOT / 'calibration/pilot_20261003_n8'
+            self.assertEqual(integrity['source_file_counts']['pilot'], len(integrity['sha256']['pilot']))
+            executed = json.loads((pilot / 'run_status.json').read_text(encoding='utf-8'))['jobs']
+            self.assertEqual(len(executed), 64)
+            for job in executed:
+                self.assertEqual(integrity['sha256']['pilot'][job['output'] + '/table.txt'], job['table_sha256'])
             for row in report['folds']:
                 self.assertNotIn(row['grade'], row['training_grades'])
             with self.assertRaisesRegex(ValueError, 'new output'):
