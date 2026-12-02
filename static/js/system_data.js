@@ -113,7 +113,10 @@
    }
    $('calibrationComparisonStatus').textContent=`整牌号留出平均 RMSE（H≥100 A/m） ${numeric(result.baseline.material_holdout_mean_rmse_T)} → ${numeric(result.candidate.material_holdout_mean_rmse_T)} T。${result.improved_holdout_directions} 个方向改善，${result.worsened_holdout_directions} 个方向增大。最大 |B800 误差| ${numeric(result.baseline.material_holdout_max_abs_B800_error_T)} → ${numeric(result.candidate.material_holdout_max_abs_B800_error_T)} T。`;
    $('calibrationComparisonResults').hidden=false;
-   $('calibrationComparisonLinks').append(link('下载逐方向 CSV',url+'&format=csv'),link('下载对照及原报告',url+'&format=zip'));
+   const downloads=$('calibrationComparisonLinks');
+   downloads.append(link('下载逐方向 CSV',url+'&format=csv'));
+   if(result.field_at_flux_density?.rows?.length)downloads.append(link('下载固定磁密场强 CSV',url+'&format=field_csv'));
+   downloads.append(link('下载对照及原报告',url+'&format=zip'));
   }catch(error){if(generation===compareGeneration)$('calibrationComparisonStatus').textContent=error.message}
   finally{if(generation===compareGeneration){comparing=false;compareControls()}}
  }

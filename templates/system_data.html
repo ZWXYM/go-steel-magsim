@@ -37,7 +37,7 @@ select{max-width:100%;min-width:0}fieldset{min-inline-size:0;overflow-wrap:anywh
 <label for="compareBaseline">基准报告</label> <select id="compareBaseline" disabled><option value="">请选择</option></select>
 <label for="compareCandidate">对照报告</label> <select id="compareCandidate" disabled><option value="">请选择</option></select>
 <button id="compareCalibrations" disabled>读取版本对照</button><p id="calibrationComparisonStatus" role="status"></p>
-<div id="calibrationComparisonResults" hidden><div class="table"><table><thead><tr><th>牌号 / 方向</th><th>基准拟合 RMSE / T</th><th>对照拟合 RMSE / T</th><th>基准留出 RMSE / T</th><th>对照留出 RMSE / T</th><th>留出 RMSE 变化 / T</th><th>基准留出 B800 误差 / T</th><th>对照留出 B800 误差 / T</th></tr></thead><tbody id="calibrationComparisonRows"></tbody></table></div><p class="muted">变化量为对照减基准。留出指标反映此组材料的回顾性验证。</p><div id="calibrationComparisonLinks"></div></div></section>
+<div id="calibrationComparisonResults" hidden><div class="table"><table><thead><tr><th>牌号 / 方向</th><th>基准拟合 RMSE / T</th><th>对照拟合 RMSE / T</th><th>基准留出 RMSE / T</th><th>对照留出 RMSE / T</th><th>留出 RMSE 变化 / T</th><th>基准留出 B800 误差 / T</th><th>对照留出 B800 误差 / T</th></tr></thead><tbody id="calibrationComparisonRows"></tbody></table></div><p class="muted">变化量为对照减基准。留出指标反映此组材料的回顾性验证。固定磁密场强依据保存曲线线性插值，超出采样范围留空。</p><div id="calibrationComparisonLinks"></div></div></section>
 <section><h2>电机数据集</h2><p id="dataCounts"></p><div class="table"><table><thead><tr><th>数据集 / 版本</th><th>计算协议</th><th>保存 / 原判据通过 / 原生CSV通过</th><th>数据口径</th><th>文件</th></tr></thead><tbody id="dataDatasets"></tbody></table></div><p class="notice">“原判据通过”沿用原程序标记；“原生CSV通过”还要求明确的官方CSV来源。V8_1历史处理/估算另列。不同版本、重复记录和曲线节点不能合并为独立样品或同一次优化排名；效率仍按各自原估算范围使用。</p></section>
 <script src="/static/js/system_data.js"></script>
 {% endif %}

@@ -14,6 +14,7 @@ from modules.system_data import json_bytes, sha256
 VERSION = 'saved_calibration_comparison_v1'
 METRICS = ('rmse_T', 'mae_T', 'B800_error_T', 'B1000_error_T')
 METHODS = {'calibration_fit': 'corrected_B', 'nested_material_holdout': 'holdout_B'}
+FLUX_TARGETS_T = (0.5, 1.0, 1.5, 1.7, 1.8)
 
 
 def _load_report(storage, artifact, expected):
@@ -66,6 +67,44 @@ def _verify_metrics(report, curves):
     return metrics
 
 
+def _first_flux_crossing(fields, flux, target):
+    if target < flux[0]:
+        return None
+    if target == flux[0]:
+        return fields[0]
+    for h0, h1, b0, b1 in zip(fields, fields[1:], flux, flux[1:]):
+        if b0 < target <= b1:
+            return h0 + (h1 - h0) * ((target - b0) / (b1 - b0))
+    return None
+
+
+def _finite_values(values):
+    return all(type(value) in (int, float) and math.isfinite(value) for value in values)
+
+
+def _fields_at_flux_density(grade, direction, baseline, candidate):
+    fields = baseline['H']
+    curves = {'reference': baseline['reference_B'], 'raw': baseline['raw_B']}
+    for side, curve in (('baseline', baseline), ('candidate', candidate)):
+        for label, key in (('fit', 'corrected_B'), ('holdout', 'holdout_B'),
+                           ('reference_only', 'reference_only_B')):
+            curves[f'{side}_{label}'] = curve.get(key)
+    if (len(fields) < 2 or not _finite_values(fields) or fields[0] < 0
+            or any(a >= b for a, b in zip(fields, fields[1:]))
+            or any(len(curve) != len(fields) or not _finite_values(curve)
+                   for curve in curves.values() if curve is not None)):
+        raise ValueError('反算场强需要完整的非负物理 H 网格及有限的磁密：' + ' / '.join((grade, direction)))
+    for target in FLUX_TARGETS_T:
+        values = {key + '_H_A_per_m': _first_flux_crossing(fields, curve, target) if curve is not None else None
+                  for key, curve in curves.items()}
+        reference = values['reference_H_A_per_m']
+        for side in ('baseline', 'candidate'):
+            holdout = values[side + '_holdout_H_A_per_m']
+            values[side + '_holdout_error_A_per_m'] = (
+                holdout - reference if holdout is not None and reference is not None else None)
+        yield dict(grade=grade, direction=direction, target_B_T=target, **values)
+
+
 def compare_calibrations(storage, baseline, candidate, baseline_sha, candidate_sha):
     if baseline == candidate:
         raise ValueError('请选择两个不同的校准记录')
@@ -108,26 +147,39 @@ def compare_calibrations(storage, baseline, candidate, baseline_sha, candidate_s
                     material_holdout_max_abs_B800_error_T=max(b800))
 
     deltas = [row['holdout_delta_rmse_T'] for row in rows]
+    field_diagnostic = dict(targets_T=list(FLUX_TARGETS_T), method='piecewise_linear_first_upward_crossing',
+        rows=[row for key in sorted(keys) for row in _fields_at_flux_density(*key, lc[key], rc[key])],
+        scope='First crossing on saved nonnegative physical H nodes. Missing crossings are blank. Fit and whole-grade holdout refer to the saved processed reference.')
     result = dict(version=VERSION, metric_window=dict(node_rmse_min_H_A_per_m=100), baseline=identity(left,baseline_sha,'baseline'),
                   candidate=identity(right,candidate_sha,'candidate'), rows=rows, grades=sorted(grades),
                   improved_holdout_directions=sum(delta < -1e-12 for delta in deltas),
                   worsened_holdout_directions=sum(delta > 1e-12 for delta in deltas),
                   source_manifest_sha256=left['source_manifest_sha256'], H_axis=left['H_axis'],
+                  field_at_flux_density=field_diagnostic,
                   scope='Existing same-source nested whole-material holdouts and fits; retrospective development comparison.',
                   new_fits=0, new_predictions=0, new_native_solves=0)
     return result, {'baseline/report.json': left_bytes, 'candidate/report.json': right_bytes}
 
 
-def comparison_csv(result):
+def _rows_csv(rows):
     stream = io.StringIO(newline='')
-    writer = csv.DictWriter(stream,fieldnames=list(result['rows'][0]))
+    writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
     writer.writeheader()
-    writer.writerows(result['rows'])
+    writer.writerows(rows)
     return stream.getvalue().encode('utf-8-sig')
 
 
+def comparison_csv(result):
+    return _rows_csv(result['rows'])
+
+
+def field_at_flux_density_csv(result):
+    return _rows_csv(result['field_at_flux_density']['rows'])
+
+
 def comparison_bundle(result, reports):
-    files = dict(reports, **{'comparison.json':json_bytes(result), 'comparison.csv':comparison_csv(result)})
+    files = dict(reports, **{'comparison.json':json_bytes(result), 'comparison.csv':comparison_csv(result),
+                            'field_at_flux_density.csv':field_at_flux_density_csv(result)})
     files['manifest.json'] = json_bytes(dict(version='system_data_workpack_v5',private_only=True,
                                               files={name:sha256(blob) for name,blob in files.items()}))
     stream = io.BytesIO()

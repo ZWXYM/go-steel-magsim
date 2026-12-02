@@ -97,11 +97,12 @@ async function flush(){for(let i=0;i<12;i++)await Promise.resolve()}
  const first=fixture.calibrations[0],second={...first,id:'cal_cccccccccccc',report_sha256:'d'.repeat(64),calibration_version:'fit_v3'};
  handler=()=>({...core(),calibrations:[first,second]});await nodes.get('dataRefresh').listeners.click();
  nodes.get('compareBaseline').value=first.id;nodes.get('compareCandidate').value=second.id;nodes.get('compareCandidate').listeners.change();
- const payload={version:'saved_calibration_comparison_v1',baseline:{...first,material_holdout_mean_rmse_T:.04,material_holdout_max_abs_B800_error_T:.1},candidate:{...second,material_holdout_mean_rmse_T:.03,material_holdout_max_abs_B800_error_T:.06},improved_holdout_directions:1,worsened_holdout_directions:0,rows:[{grade:'B23R075',direction:'RD',holdout_delta_rmse_T:-.01}]};
+ const payload={version:'saved_calibration_comparison_v1',baseline:{...first,material_holdout_mean_rmse_T:.04,material_holdout_max_abs_B800_error_T:.1},candidate:{...second,material_holdout_mean_rmse_T:.03,material_holdout_max_abs_B800_error_T:.06},improved_holdout_directions:1,worsened_holdout_directions:0,field_at_flux_density:{rows:[{target_B_T:1.7}]},rows:[{grade:'B23R075',direction:'RD',holdout_delta_rmse_T:-.01}]};
  compareHandler=()=>payload;await nodes.get('compareCalibrations').listeners.click();
  assert.match(nodes.get('calibrationComparisonStatus').textContent,/0.040000 → 0.030000/);
  assert.match(text(nodes.get('calibrationComparisonRows')),/-0.010000/);
  assert(links().some(href=>href.includes(first.report_sha256)&&href.endsWith('&format=zip')));
+ assert(links().some(href=>href.includes(first.report_sha256)&&href.endsWith('&format=field_csv')));
  let finishCompare;compareHandler=()=>new Promise(resolve=>finishCompare=resolve);const earlier=nodes.get('compareCalibrations').listeners.click();await flush();
  nodes.get('compareCandidate').value='';nodes.get('compareCandidate').listeners.change();finishCompare(payload);await earlier;
  assert.equal(nodes.get('calibrationComparisonResults').hidden,true);
