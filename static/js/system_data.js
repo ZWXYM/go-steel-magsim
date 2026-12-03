@@ -83,7 +83,9 @@
   if(!$('compareCalibrations'))return;
   compareGeneration++;comparing=false;
   $('calibrationComparisonStatus').textContent='';$('calibrationComparisonResults').hidden=true;
-  $('calibrationComparisonLinks').replaceChildren();$('calibrationComparisonRows').replaceChildren();compareControls();
+  $('calibrationComparisonLinks').replaceChildren();$('calibrationComparisonRows').replaceChildren();
+  $('calibrationSelectionDetails').hidden=true;$('calibrationSelectionDetails').open=false;
+  $('calibrationSelectionRows').replaceChildren();compareControls();
  }
  function comparisonOptions(rows){
   if(!$('compareCalibrations'))return;
@@ -116,6 +118,19 @@
    const downloads=$('calibrationComparisonLinks');
    downloads.append(link('下载逐方向 CSV',url+'&format=csv'));
    if(result.field_at_flux_density?.rows?.length)downloads.append(link('下载固定磁密场强 CSV',url+'&format=field_csv'));
+   const choices=result.outer_candidate_selection?.rows;
+   if(Array.isArray(choices)&&choices.length){
+    const selected=$('calibrationSelectionRows');
+    for(const row of choices){
+     const tr=element('tr');
+     tr.append(element('td',row.heldout_grade),element('td',row.training_grades),
+      element('td',row.baseline_candidate_id),element('td',Number.isFinite(row.baseline_native_beta)?String(row.baseline_native_beta):'—'),
+      element('td',row.candidate_candidate_id),element('td',Number.isFinite(row.candidate_native_beta)?String(row.candidate_native_beta):'—'));
+     selected.append(tr);
+    }
+    $('calibrationSelectionDetails').hidden=false;
+    downloads.append(link('下载逐牌号选参 CSV',url+'&format=selection_csv'));
+   }
    downloads.append(link('下载对照及原报告',url+'&format=zip'));
   }catch(error){if(generation===compareGeneration)$('calibrationComparisonStatus').textContent=error.message}
   finally{if(generation===compareGeneration){comparing=false;compareControls()}}

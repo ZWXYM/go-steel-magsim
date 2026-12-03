@@ -40,6 +40,11 @@ select{max-width:100%;min-width:0}fieldset{min-inline-size:0;overflow-wrap:anywh
 <button id="compareCalibrations" disabled>读取版本对照</button><p id="calibrationComparisonStatus" role="status"></p>
 <div id="calibrationComparisonResults" hidden>
 <div id="calibrationComparisonLinks"></div>
+<details id="calibrationSelectionDetails" hidden>
+<summary>查看逐牌号选参及原生曲线权重</summary>
+<p class="muted">每种牌号的 RD 和 TD 共用一次内层选参。原生权重为 0 时，留出曲线由训练参考生成。</p>
+<div class="table" role="region" aria-label="逐牌号选参" tabindex="0"><table><thead><tr><th>留出牌号</th><th>训练牌号</th><th>基准候选</th><th>基准原生权重</th><th>对照候选</th><th>对照原生权重</th></tr></thead><tbody id="calibrationSelectionRows"></tbody></table></div>
+</details>
 <p class="muted">变化量为对照减基准。固定磁密场强按保存节点线性插值，未覆盖的磁密留空。</p>
 <div class="table" role="region" aria-label="校准版本对照结果" tabindex="0"><table><thead><tr><th>牌号 / 方向</th><th>基准拟合 RMSE / T</th><th>对照拟合 RMSE / T</th><th>基准留出 RMSE / T</th><th>对照留出 RMSE / T</th><th>留出 RMSE 变化 / T</th><th>基准留出 B800 误差 / T</th><th>对照留出 B800 误差 / T</th></tr></thead><tbody id="calibrationComparisonRows"></tbody></table></div></div></section>
 <section><h2>电机数据集</h2><p id="dataCounts"></p><div class="table"><table><thead><tr><th>数据集 / 版本</th><th>计算协议</th><th>保存 / 原判据通过 / 原生CSV通过</th><th>数据口径</th><th>文件</th></tr></thead><tbody id="dataDatasets"></tbody></table></div><p class="notice">“原判据通过”沿用原程序标记；“原生CSV通过”还要求明确的官方CSV来源。V8_1历史处理/估算另列。不同版本、重复记录和曲线节点不能合并为独立样品或同一次优化排名；效率仍按各自原估算范围使用。</p></section>

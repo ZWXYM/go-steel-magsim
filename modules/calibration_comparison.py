@@ -7,7 +7,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from modules.calibration_transfer import error_metrics
+from modules.calibration_transfer import digest, error_metrics
 from modules.system_data import json_bytes, sha256
 
 
@@ -46,8 +46,42 @@ def _read_curves(report, grades, expected):
         training = fold['selection']['training_grades']
         if set(training) != grades - {grade} or len(training) != len(grades) - 1:
             raise ValueError('留出训练集与对应牌号不符：'+grade)
-    return _unique_rows(report['comparisons'], lambda row: (row['grade'], row['direction']), expected,
-                        '校准报告缺少完整的牌号与方向曲线')
+    curves = _unique_rows(report['comparisons'], lambda row: (row['grade'], row['direction']), expected,
+                          '校准报告缺少完整的牌号与方向曲线')
+    return curves, folds
+
+
+def _saved_selection(report, curves, folds):
+    validation = report['nested_validation']
+    if 'protocol' not in validation:
+        return None
+    protocol = validation['protocol']
+    protocol_sha = digest(protocol)
+    if validation['protocol_sha256'] != protocol_sha or protocol['calibration_version'] != report['calibration_version']:
+        raise ValueError('保存的选参协议不符')
+    candidates = protocol['candidates']
+    ids = [config['id'] for config in candidates]
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError('保存的选参候选不完整')
+
+    details = {}
+    for grade, fold in folds.items():
+        selection = fold['selection']
+        scores = selection['scores']
+        chosen = selection['candidate']
+        losses = [score['selection_loss_T'] for score in scores]
+        if (selection['protocol_sha256'] != protocol_sha or [score['candidate'] for score in scores] != ids
+                or not _finite_values(losses) or min(losses) < 0):
+            raise ValueError('保存的内层候选评分不符：' + grade)
+        index = min(range(len(losses)), key=losses.__getitem__)
+        if ids[index] != chosen or any(curves[(grade, d)]['selected_candidate'] != chosen for d in ('RD','TD')):
+            raise ValueError('保存候选与两方向留出曲线不符：' + grade)
+        config = candidates[index]
+        beta, ridge = config['native_beta'], config['ridge']
+        if not _finite_values((beta, ridge)) or not 0 <= beta <= 1 or ridge < 0:
+            raise ValueError('保存的候选权重或惩罚不符：' + grade)
+        details[grade] = dict(candidate_id=chosen, native_beta=beta, ridge=ridge, inner_loss_T=losses[index])
+    return details
 
 
 def _verify_metrics(report, curves):
@@ -120,7 +154,7 @@ def compare_calibrations(storage, baseline, candidate, baseline_sha, candidate_s
             or any(len(report['selected_grades']) != len(grades) for report in (left,right))):
         raise ValueError('两个报告须包含相同的一组留出牌号')
     keys = {(grade, direction) for grade in grades for direction in ('RD', 'TD')}
-    lc, rc = [_read_curves(report, grades, keys) for report in (left, right)]
+    (lc, lf), (rc, rf) = [_read_curves(report, grades, keys) for report in (left, right)]
     for key in keys:
         if any(lc[key][field] != rc[key][field] for field in ('H', 'raw_B', 'reference_B')):
             raise ValueError('原始、参考曲线或物理场节点不同：'+' / '.join(key))
@@ -158,6 +192,16 @@ def compare_calibrations(storage, baseline, candidate, baseline_sha, candidate_s
                   field_at_flux_density=field_diagnostic,
                   scope='Existing same-source nested whole-material holdouts and fits; retrospective development comparison.',
                   new_fits=0, new_predictions=0, new_native_solves=0)
+    baseline_choice = _saved_selection(left, lc, lf)
+    candidate_choice = _saved_selection(right, rc, rf)
+    if baseline_choice is not None and candidate_choice is not None:
+        choices = []
+        for grade in sorted(grades):
+            row = dict(heldout_grade=grade, training_grades=' / '.join(lf[grade]['selection']['training_grades']))
+            for side, detail in (('baseline', baseline_choice[grade]), ('candidate', candidate_choice[grade])):
+                row.update({side + '_' + key: value for key, value in detail.items()})
+            choices.append(row)
+        result['outer_candidate_selection'] = dict(rows=choices, scope='Saved inner selection, shared by RD and TD.')
     return result, {'baseline/report.json': left_bytes, 'candidate/report.json': right_bytes}
 
 
@@ -177,9 +221,17 @@ def field_at_flux_density_csv(result):
     return _rows_csv(result['field_at_flux_density']['rows'])
 
 
+def outer_candidate_selection_csv(result):
+    if 'outer_candidate_selection' not in result:
+        raise ValueError('所选历史报告缺少逐牌号选参明细')
+    return _rows_csv(result['outer_candidate_selection']['rows'])
+
+
 def comparison_bundle(result, reports):
     files = dict(reports, **{'comparison.json':json_bytes(result), 'comparison.csv':comparison_csv(result),
                             'field_at_flux_density.csv':field_at_flux_density_csv(result)})
+    if 'outer_candidate_selection' in result:
+        files['outer_candidate_selection.csv'] = outer_candidate_selection_csv(result)
     files['manifest.json'] = json_bytes(dict(version='system_data_workpack_v5',private_only=True,
                                               files={name:sha256(blob) for name,blob in files.items()}))
     stream = io.BytesIO()

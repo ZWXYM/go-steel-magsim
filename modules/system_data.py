@@ -280,14 +280,14 @@ def create_system_data_routes(data):
     @bp.get('/api/workbench/system-data/calibration-comparison')
     def calibration_comparison():
         from modules.calibration_comparison import (
-            compare_calibrations, comparison_bundle, comparison_csv, field_at_flux_density_csv,
+            compare_calibrations, comparison_bundle, comparison_csv, field_at_flux_density_csv, outer_candidate_selection_csv,
         )
         keys = ('baseline', 'candidate', 'baseline_sha256', 'candidate_sha256')
         args = request.args
         output = args.get('format', 'json')
-        if (not set(keys) <= set(args) or set(args)-{*keys,'format'} or output not in ('json','csv','field_csv','zip')
+        if (not set(keys) <= set(args) or set(args)-{*keys,'format'} or output not in ('json','csv','field_csv','selection_csv','zip')
                 or any(len(args.getlist(key)) != 1 for key in args)):
-            raise ValueError('请选择两个已保存报告和 JSON、CSV 或 ZIP 格式')
+            raise ValueError('请选择两个已保存报告和可用的下载格式')
         try:
             result, reports = compare_calibrations(data.storage/'calibration', *(args[key] for key in keys))
         except (KeyError, TypeError) as error:
@@ -301,6 +301,9 @@ def create_system_data_routes(data):
         elif output == 'field_csv':
             response = send_file(io.BytesIO(field_at_flux_density_csv(result)), as_attachment=True,
                                  download_name='field_at_flux_density.csv', mimetype='text/csv')
+        elif output == 'selection_csv':
+            response = send_file(io.BytesIO(outer_candidate_selection_csv(result)), as_attachment=True,
+                                 download_name='outer_candidate_selection.csv', mimetype='text/csv')
         else:
             response = jsonify(result)
         response.cache_control.no_store = True

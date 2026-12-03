@@ -5,8 +5,10 @@ import tempfile
 import unittest
 import zipfile
 
-from modules.calibration_comparison import compare_calibrations, comparison_bundle, comparison_csv, field_at_flux_density_csv
-from modules.calibration_transfer import error_metrics
+from modules.calibration_comparison import (
+    compare_calibrations, comparison_bundle, comparison_csv, field_at_flux_density_csv, outer_candidate_selection_csv,
+)
+from modules.calibration_transfer import digest, error_metrics
 from modules.system_data import json_bytes, sha256, verify_package
 
 
@@ -82,6 +84,51 @@ class CalibrationComparisonTests(unittest.TestCase):
         self.assertEqual(missing['target_B_T'], 1.8)
         self.assertIsNone(missing['reference_H_A_per_m'])
         self.assertIsNone(missing['candidate_holdout_error_A_per_m'])
+
+    @staticmethod
+    def add_selection(report, beta):
+        protocol = dict(calibration_version=report['calibration_version'], candidates=[
+            dict(id='old', native_beta=1., ridge=0.),
+            dict(id='selected', native_beta=beta, ridge=.1),
+        ])
+        protocol_sha = digest(protocol)
+        validation = report['nested_validation']
+        validation.update(protocol=protocol, protocol_sha256=protocol_sha)
+        for fold in validation['outer_folds']:
+            fold['selection'].update(candidate='selected', protocol_sha256=protocol_sha, scores=[
+                dict(candidate='old', selection_loss_T=.5),
+                dict(candidate='selected', selection_loss_T=.2),
+            ])
+        for curve in report['comparisons']:
+            curve['selected_candidate'] = 'selected'
+
+    def test_selection_csv_records_zero_beta_on_the_saved_grade_fold(self):
+        self.add_selection(self.left,.5)
+        self.add_selection(self.right,0.)
+        result, reports = self.compare()
+        rows = result['outer_candidate_selection']['rows']
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0],dict(heldout_grade='B23R075',training_grades='B27R095',
+            baseline_candidate_id='selected',baseline_native_beta=.5,baseline_ridge=.1,baseline_inner_loss_T=.2,
+            candidate_candidate_id='selected',candidate_native_beta=0.,candidate_ridge=.1,candidate_inner_loss_T=.2))
+        blob = comparison_bundle(result,reports).getvalue()
+        self.assertEqual(verify_package(blob)['member_count'],7)
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            self.assertEqual(archive.read('outer_candidate_selection.csv'),outer_candidate_selection_csv(result))
+
+    def test_source_mismatch_and_legacy_selection_availability(self):
+        self.add_selection(self.right,0.)
+        result, _ = self.compare()
+        with self.assertRaisesRegex(ValueError,'缺少逐牌号'):
+            outer_candidate_selection_csv(result)
+        report = copy.deepcopy(self.right)
+        report['comparisons'][0]['selected_candidate'] = 'old'
+        with self.assertRaisesRegex(ValueError,'候选与两方向'):
+            self.compare(report)
+        report = copy.deepcopy(self.right)
+        report['nested_validation']['outer_folds'][0]['selection']['scores'][0]['selection_loss_T'] = .01
+        with self.assertRaisesRegex(ValueError,'候选与两方向'):
+            self.compare(report)
 
     def test_different_reference_or_leaked_holdout_training_is_refused(self):
         bad_reference=copy.deepcopy(self.right)

@@ -103,9 +103,17 @@ async function flush(){for(let i=0;i<12;i++)await Promise.resolve()}
  assert.match(text(nodes.get('calibrationComparisonRows')),/-0.010000/);
  assert(links().some(href=>href.includes(first.report_sha256)&&href.endsWith('&format=zip')));
  assert(links().some(href=>href.includes(first.report_sha256)&&href.endsWith('&format=field_csv')));
+ assert.equal(nodes.get('calibrationSelectionDetails').hidden,true);
+ const withSelection={...payload,outer_candidate_selection:{rows:[{heldout_grade:'B23R075',training_grades:'B27R090 / B27R095 / B30P105',baseline_candidate_id:'ridge_half',baseline_native_beta:.5,candidate_candidate_id:'ridge_zero',candidate_native_beta:0}]}};
+ compareHandler=()=>withSelection;await nodes.get('compareCalibrations').listeners.click();
+ assert.equal(nodes.get('calibrationSelectionDetails').hidden,false);
+ assert.match(text(nodes.get('calibrationSelectionRows')),/B23R075.*B27R090.*ridge_half 0.5 ridge_zero 0/);
+ assert(links().some(href=>href.includes(first.report_sha256)&&href.endsWith('&format=selection_csv')));
  let finishCompare;compareHandler=()=>new Promise(resolve=>finishCompare=resolve);const earlier=nodes.get('compareCalibrations').listeners.click();await flush();
- nodes.get('compareCandidate').value='';nodes.get('compareCandidate').listeners.change();finishCompare(payload);await earlier;
+ nodes.get('compareCandidate').value='';nodes.get('compareCandidate').listeners.change();finishCompare(withSelection);await earlier;
  assert.equal(nodes.get('calibrationComparisonResults').hidden,true);
+ assert.equal(nodes.get('calibrationSelectionDetails').hidden,true);
+ assert.equal(nodes.get('calibrationSelectionRows').children.length,0);
  assert(calls.filter(call=>call.url.includes('/calibration-comparison?')).every(call=>call.options.method==='GET'));
  console.log('System data: version-bound links, separate fit/holdout and estimate/native counts, source-bound explicit builds, no duplicate or automatic retries, safe text and refresh recovery: PASS');
 })().catch(error=>{console.error(error);process.exitCode=1});
