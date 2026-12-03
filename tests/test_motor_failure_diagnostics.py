@@ -1,13 +1,15 @@
 import copy
+import hashlib
 import json
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from modules.motor_failure_diagnostics import diagnose_job,append_export_diagnostics
+from modules.motor_failure_diagnostics import diagnose_job,append_export_diagnostics,saved_execution_failure
 from modules.motor_workbench import MotorWorkbench,write_json
 
 
@@ -73,6 +75,35 @@ class NativeFailureDiagnostics(unittest.TestCase):
         self.assertEqual(original_messages,self.source.read_bytes())
         with self.assertRaisesRegex(ValueError,'已附加'):
             append_export_diagnostics(self.motor,result)
+
+    def test_failed_execution_preserves_original_bytes_and_reports_source_time(self):
+        artifact='bhexec_123456789abc'
+        folder=self.root/artifact
+        source=folder/'failure.json'
+        message='[error] Time step at 4.9e-3 sec completed: MFS Solver failed: Find Factorization fail'
+        write_json(source,dict(solve_attempted=True,native_messages=dict(messages=['[warning] regular mesh',message])))
+        execution=SimpleNamespace(path=lambda identity:self.root/identity)
+        before=source.read_bytes()
+        detail, payload=saved_execution_failure(execution,dict(status='failed',id=artifact))
+        self.assertEqual(detail['kind'],'solver_factorization_failure')
+        self.assertEqual(detail['reported_step_ms'],4.9)
+        self.assertEqual(detail['native_messages'],[message])
+        self.assertEqual(detail['source_sha256'],hashlib.sha256(before).hexdigest())
+        self.assertEqual(source.read_bytes(),payload)
+        self.assertIsNone(saved_execution_failure(execution,dict(status='completed',id=artifact)))
+
+    def test_unavailable_or_ambiguous_execution_failure_keeps_saved_state_readable(self):
+        artifact='bhexec_123456789abc'
+        execution=SimpleNamespace(path=lambda identity:self.root/identity)
+        record=dict(status='failed',id=artifact)
+        self.assertIsNone(saved_execution_failure(execution,record))
+        source=self.root/artifact/'failure.json'
+        write_json(source,dict(native_messages=dict(messages=[
+            '[error] Time step at 0.0049 sec completed','[error] Time step at 0.0050 sec completed'])))
+        summary,_=saved_execution_failure(execution,record)
+        self.assertIsNone(summary['reported_step_ms'])
+        source.write_bytes(b'{')
+        self.assertIsNone(saved_execution_failure(execution,record))
 
     def test_append_rejects_raw_result_directory(self):
         result=dict(job_id=self.job['id'],files={'reports_bundle.zip':'reports_bundle.zip'})

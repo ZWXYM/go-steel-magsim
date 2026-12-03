@@ -1,8 +1,11 @@
 """Derived failure details; keep producer states and native messages unchanged."""
 import copy
+import hashlib
 import json
+import math
 import re
 import zipfile
+from decimal import Decimal, DecimalException
 from pathlib import Path
 
 from modules.material_calibration import file_hash
@@ -35,6 +38,57 @@ def readable_motor_jobs(motor):
     return sorted(rows,key=lambda row:row.get('created_utc') or '',reverse=True)
 
 
+def _native_reason(text):
+    if re.search(r'find factorization fail|mfs solver failed',text,re.I):
+        kind='solver_factorization_failure'
+        reason='Maxwell矩阵分解失败；保留当前工程/网格和原生消息，需按错误位置检查该案'
+    elif re.search(r'license.*(?:fail|not available|denied)|checkout.*fail',text,re.I):
+        kind,reason='license_checkout_failure','原生许可获取失败；检查当前许可，不自动重提任务'
+    elif re.search(r'(?:out of|insufficient) memory',text,re.I):
+        kind,reason='solver_memory_failure','原生求解内存不足；检查资源与单案配置'
+    elif re.search(r'mesh.*fail|TAU.*fail',text,re.I):
+        kind,reason='mesh_generation_failure','原生网格生成失败；检查当前隔离副本的几何与网格'
+    else:
+        kind,reason='native_solver_failure','原生求解器报错；查看保存的原始错误消息'
+    return kind, reason
+
+
+def saved_execution_failure(executions, record):
+    """Return the terminal diagnostic and its original bytes without changing a task."""
+    if record.get('status') != 'failed':
+        return None
+    folder = executions.path(record['id']).resolve()
+    source = (folder/'failure.json').resolve()
+    if not source.is_relative_to(folder):
+        return None
+    try:
+        raw = source.read_bytes()
+        failure = json.loads(raw)
+    except (OSError,ValueError):
+        return None
+    if not isinstance(failure,dict):
+        return None
+    capture = failure.get('native_messages')
+    capture = capture if isinstance(capture,dict) else {}
+    saved_messages = capture.get('messages')
+    messages = [m for m in saved_messages if isinstance(m,str)] if isinstance(saved_messages,list) else []
+    errors = [m for m in messages if '[error]' in m.casefold()] or messages
+    text = '\n'.join(errors)
+    kind, _ = _native_reason(text) if text else ('','')
+    reported = set()
+    for marker in re.findall(r'Time step at ([0-9.eE+-]+) sec completed',text):
+        try:
+            ms = float(Decimal(marker)*1000)
+        except (DecimalException, OverflowError):
+            continue
+        if math.isfinite(ms) and ms >= 0:
+            reported.add(ms)
+    summary = dict(kind=kind,source_sha256=hashlib.sha256(raw).hexdigest(),
+                   solve_attempted=failure.get('solve_attempted') is True,
+                   native_messages=errors[:6],reported_step_ms=next(iter(reported)) if len(reported)==1 else None)
+    return summary, raw
+
+
 def diagnose_job(motor, job):
     value=copy.deepcopy(job)
     base=motor.path(value['id']).resolve()
@@ -53,17 +107,7 @@ def diagnose_job(motor, job):
             if not messages:
                 continue
             text='\n'.join(messages)
-            if re.search(r'find factorization fail|mfs solver failed',text,re.I):
-                kind='solver_factorization_failure'
-                reason='Maxwell矩阵分解失败；保留当前工程/网格和原生消息，需按错误位置检查该案'
-            elif re.search(r'license.*(?:fail|not available|denied)|checkout.*fail',text,re.I):
-                kind,reason='license_checkout_failure','原生许可获取失败；检查当前许可，不自动重提任务'
-            elif re.search(r'(?:out of|insufficient) memory',text,re.I):
-                kind,reason='solver_memory_failure','原生求解内存不足；检查资源与单案配置'
-            elif re.search(r'mesh.*fail|TAU.*fail',text,re.I):
-                kind,reason='mesh_generation_failure','原生网格生成失败；检查当前隔离副本的几何与网格'
-            else:
-                kind,reason='native_solver_failure','原生求解器报错；查看保存的原始错误消息'
+            kind,reason=_native_reason(text)
             diagnostic=dict(case_id=case['id'],material=case.get('material'),kind=kind,reason=reason,
                             messages=messages,source_file=source.relative_to(base).as_posix(),source_sha256=file_hash(source),
                             source_state_changed=False,automatic_retry=False)

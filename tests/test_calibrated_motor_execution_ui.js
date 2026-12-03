@@ -113,6 +113,19 @@ const current={id:'bhexec_aaaaaaaaaaaa',analysis_plan_id:'bhanalysis_aaaaaaaaaaa
   await missing.context.bhaLoadExecutions();assert.equal(missing.nodes.get('actualPanel').hidden,true);assert.match(missing.nodes.get('planNotice').text(),new RegExp(target));
   assert.equal(missing.urls.length,0);assert.ok(missing.calls.every(c=>c.method==='GET'));
  }
+ const nativeFailure={...second,status:'failed',result_available:false,failure_detail:{
+  reported_step_ms:4.9,native_messages:['[error] <raw> MFS Solver failed: Find Factorization fail']
+ }};
+ const failed=harness(async url=>url.endsWith('/resources')?{cpu_only:false}:[current,nativeFailure],'?execution='+second.id);
+ await failed.context.bhaLoadExecutions();
+ const failureDetails=failed.nodes.get('executions').children.find(node=>node.tag==='details');
+ assert.equal(failureDetails.open,true);
+ assert.match(failureDetails.text(),/4\.9 ms.*<raw> MFS Solver failed/);
+ assert.equal(failureDetails.children.find(node=>node.tag==='a').href,
+  '/api/workbench/calibrated-motor/executions/'+second.id+'/failure');
+ assert.match(failed.nodes.get('planNotice').text(),/已失败/);
+ assert.equal(failed.nodes.get('actualPanel').hidden,true);
+ assert.ok(failed.calls.every(call=>call.method==='GET'));
  let selectionRows=[current,second];
  const keep=harness(async url=>url.endsWith('/resources')?{cpu_only:false}:url.endsWith('/review')?report:selectionRows);
  await keep.context.bhaLoadExecutions();keep.context.bhaActual(second);await keep.context.bhaLoadReview(second.id);

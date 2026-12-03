@@ -197,6 +197,21 @@ async function bhaLoadReview(execution){
   bha$('savedReviewSettings').textContent=JSON.stringify({saved_setup:report.saved_setup,saved_report_expressions:report.saved_report_expressions,warnings:report.warnings,nonlinear_convergence_certified:report.nonlinear_convergence_certified,source_hashes:report.source_hashes},null,2);
  }catch(error){if(generation===BHA.reviewGeneration&&execution===BHA.actualExecution){bha$('savedReviewStatus').textContent='检查暂不可读取；原曲线和下载仍可使用。';bha$('savedReviewError').textContent=error.message}}
 }
+function bhaExecutionFailure(record){
+ const failure=record.failure_detail;
+ if(record.status!=='failed'||!failure||!bhaRecordURL(record.id))return null;
+ const details=bhaText('details','','execution-failure');
+ details.open=BHA.selectedExecution===record.id;
+ details.append(bhaText('summary','查看本条原生失败记录'));
+ if(Number.isFinite(failure.reported_step_ms)){
+  details.append(bhaText('p','原生消息所报时刻 '+failure.reported_step_ms+' ms。','muted'));
+ }
+ for(const message of failure.native_messages||[])details.append(bhaText('pre',message));
+ const download=bhaText('a','下载原始失败记录');
+ download.href='/api/workbench/calibrated-motor/executions/'+record.id+'/failure';
+ details.append(download);
+ return details;
+}
 async function bhaLoadExecutions(){
  const generation=BHA.executionGeneration=(BHA.executionGeneration||0)+1;if(BHA.executionTimer)clearTimeout(BHA.executionTimer);
  BHA.executionReadable=false;BHA.executionAllowed=false;bhaExecutionControls();bha$('executionError').textContent='';
@@ -214,12 +229,16 @@ async function bhaLoadExecutions(){
  if(r.status==='prepared'){const start=bhaText('button',r.preflight_only?'运行原生预检':r.catalog_loss?'执行一次损耗工程方案':'执行一次转矩分析');start.disabled=!canStart||Boolean(BHA.executionBusy);BHA.executionStartButtons.push(start);start.onclick=()=>bhaExecutionAction('/api/workbench/calibrated-motor/executions/'+r.id+'/start',{});row.append(start)}
  if(r.status!=='invalid'){const pack=bhaText('a','下载执行包');pack.href='/api/workbench/calibrated-motor/executions/'+r.id+'/bundle';row.append(pack)}
  const recordURL=bhaRecordURL(r.id);if(recordURL){const fixed=bhaText('a','本条记录链接');fixed.href=recordURL;row.append(fixed)}
- if(r.result_available){const view=bhaText('button',r.catalog_loss?'查看转矩与损耗':'查看本材料转矩');view.onclick=()=>bhaActual(r);row.append(view)}out.append(row)}
+ if(r.result_available){const view=bhaText('button',r.catalog_loss?'查看转矩与损耗':'查看本材料转矩');view.onclick=()=>bhaActual(r);row.append(view)}
+ out.append(row);const failure=bhaExecutionFailure(r);if(failure)out.append(failure)}
  if(!rows.length)out.append(bhaText('p','当前计划没有执行任务；需先完成原生材料导入与分析工程准备。','muted'));
  const completedRows=rows.filter(r=>r.result_available),available=BHA.selectedExecution?completedRows.find(r=>r.id===BHA.selectedExecution):completedRows[0];
  if(!available&&BHA.actualExecution){BHA.repeatOptionsKey=null;bhaResetRepeat()}
  if(available){bha$('planNotice').textContent=available.result.metrics.torque_numerical_acceptance===false?'本材料任务已完成，但原转矩数值判据未通过。原曲线完整保留，效率和最终排名保持禁用。':available.catalog_loss?'本案已保存官方转矩与损耗工程方案结果。':'本材料已有独立执行任务的官方转矩结果。仅整理转矩，效率和最终优化排名保持禁用。';bhaActual(available)}
  else{BHA.actualExecution=null;BHA.actualSignature=null;BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=true;bha$('actualPanel').hidden=true;bha$('planNotice').textContent=BHA.selectedExecution?'所选执行 '+BHA.selectedExecution+' 暂无可读结果；保留选择，请刷新或从执行记录选择其他结果。':rows.some(r=>r.status==='starting'||r.status==='running')?'本材料的独立转矩任务正在执行，请查看下方状态；效率和最终排名保持禁用。':rows.some(r=>r.status==='prepared')?'本材料的转矩任务已准备，等待手动开始；当前尚无可用转矩结果。':rows.some(r=>r.status==='failed'||r.status==='needs_attention')?'本材料暂无可用转矩结果；请检查下方失败或待处理记录，现场保留，不自动重试。':'当前校准材料尚无可用电机转矩结果。完成原生导入和分析工程准备后，可手动执行；本页不自动启动求解。'}
+ if(rows.some(r=>r.id===BHA.selectedExecution&&r.status==='failed'&&r.failure_detail)){
+  bha$('planNotice').textContent='所选执行 '+BHA.selectedExecution+' 已失败。原生消息和原始文件在下方对应记录。';
+ }
  if(rows.some(r=>r.status==='starting'||r.status==='running'))BHA.executionTimer=setTimeout(bhaLoadExecutions,3000);
 }
 if(typeof document!=='undefined'){bha$('refreshPlan').onclick=bhaLoadPlan;bha$('prepareModel').onclick=bhaPrepareModel;bha$('loadReference').onclick=bhaLoadReference;bha$('reference').onchange=bhaLoadReference;

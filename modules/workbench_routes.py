@@ -13,7 +13,9 @@ from modules.system_runtime import runtime_identity
 from modules.runtime_source_guard import runtime_view,install_source_guard
 from modules.motor_optimization import MotorOptimization
 from modules.motor_dataset_export import dataset_bundle as motor_dataset_bundle
-from modules.motor_failure_diagnostics import diagnose_job,append_export_diagnostics,readable_motor_jobs
+from modules.motor_failure_diagnostics import (
+    diagnose_job, append_export_diagnostics, readable_motor_jobs, saved_execution_failure,
+)
 from modules.optimization_plans import OptimizationPlans
 from modules.motor_waveforms import MotorWaveforms
 from modules.material_library import MaterialLibrary
@@ -449,9 +451,14 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     def bh_analysis_bundle(artifact):
         return send_file(bh_analysis.bundle(artifact),as_attachment=True,download_name=artifact+'.zip',mimetype='application/zip')
 
+    def with_execution_failure(record):
+        diagnostic = saved_execution_failure(bh_execution,record)
+        return dict(record,failure_detail=diagnostic[0]) if diagnostic is not None else record
+
     @bp.get('/api/workbench/calibrated-motor/executions')
     def bh_execution_records():
-        return jsonify(bh_execution.records(request.args.get('analysis_plan')))
+        rows = bh_execution.records(request.args.get('analysis_plan'))
+        return jsonify([with_execution_failure(record) for record in rows])
 
     @bp.post('/api/workbench/calibrated-motor/executions')
     def bh_execution_prepare():
@@ -459,7 +466,17 @@ def create_workbench(project,storage=None,root=None,script_history=None):
 
     @bp.get('/api/workbench/calibrated-motor/executions/<artifact>')
     def bh_execution_record(artifact):
-        return jsonify(bh_execution.get(artifact))
+        return jsonify(with_execution_failure(bh_execution.get(artifact)))
+
+    @bp.get('/api/workbench/calibrated-motor/executions/<artifact>/failure')
+    def bh_execution_failure(artifact):
+        diagnostic = saved_execution_failure(bh_execution,bh_execution.get(artifact))
+        if diagnostic is None:
+            raise ValueError('当前执行没有可读的失败记录')
+        response = send_file(io.BytesIO(diagnostic[1]),as_attachment=True,
+                             download_name=artifact+'_failure.json',mimetype='application/json')
+        response.headers['Cache-Control']='no-store'
+        return response
 
     @bp.post('/api/workbench/calibrated-motor/executions/<artifact>/start')
     def bh_execution_start(artifact):
