@@ -1,0 +1,123 @@
+{
+  "schema": "B27R095_Zhao2020_figure4_zero_bias_comparison_v1",
+  "grade": "B27R095",
+  "source": {
+    "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+    "url": "https://dgjsxb.ces-transaction.com/fileup/HTML/2020-9-1849.htm",
+    "figure": 4,
+    "series": "0 A/m lower dashed trace",
+    "source_figure_url": "https://dgjsxb.ces-transaction.com/fileup/HTML/images/fc24cb7bdf0b9e0321e2011211ce4fb4.jpg",
+    "figure_sha256": "6862239f2f0e94f3483dcea02cdd21fdf05096720e2bddc7f4e74e10bbe7a5ff",
+    "direction": "unspecified",
+    "frequency_Hz": 50,
+    "quantity": "total specific power loss"
+  },
+  "saved_model": {
+    "execution_id": "bhexec_735cbf500f0a",
+    "model_version": "V8_2_scalar_RD_equivalent_intrinsic_fine100_catalog_loss_v1",
+    "quantity": "saved catalog coefficient formula evaluated at the plotted B and 50 Hz",
+    "coefficient_units": {
+      "Kc": "W m^-3 Hz^-2 T^-2",
+      "Ke": "W m^-3 Hz^-1.5 T^-1.5",
+      "Kh": "W m^-3 Hz^-1 T^-2"
+    },
+    "coefficients": {
+      "Kc": 0.23983138694647138,
+      "Kdc": 0,
+      "Ke": 0.18476778592687337,
+      "Kh": 34.71705174943113,
+      "Y": 2
+    },
+    "assumed_density_kg_per_m3": 7650.0,
+    "source_version": "four_sample_loss_reference_v1",
+    "source_sha256": "1a80dc811e663be64a02aa27a3874da16ea8efc4efc682ca2aab483606383436"
+  },
+  "points": [
+    {
+      "B_peak_T": 0.6,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.10833,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.11387132353167513,
+      "difference_W_per_kg": 0.005541323531675135,
+      "relative_to_figure_percent": 5.115225266939108,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 0.8,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.18259,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.20149265861916035,
+      "difference_W_per_kg": 0.01890265861916035,
+      "relative_to_figure_percent": 10.352515810920835,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 1.0,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.27726,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.3138243571273978,
+      "difference_W_per_kg": 0.036564357127397806,
+      "relative_to_figure_percent": 13.187750532856453,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 1.2,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.39275,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.45083568966059945,
+      "difference_W_per_kg": 0.05808568966059946,
+      "relative_to_figure_percent": 14.7894817722723,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 1.4,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.52539,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.6125040969876228,
+      "difference_W_per_kg": 0.08711409698762274,
+      "relative_to_figure_percent": 16.580844132477345,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 1.5,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.60112,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.7025790942085178,
+      "difference_W_per_kg": 0.10145909420851784,
+      "relative_to_figure_percent": 16.87834279486922,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    },
+    {
+      "B_peak_T": 1.7,
+      "frequency_Hz": 50,
+      "Hdc_A_per_m": 0,
+      "figure_read_W_per_kg": 0.80155,
+      "figure_reading_allowance_W_per_kg": 0.01,
+      "frozen_catalog_formula_W_per_kg": 0.9012014520123485,
+      "difference_W_per_kg": 0.09965145201234848,
+      "relative_to_figure_percent": 12.432343835362545,
+      "doi": "10.19595/j.cnki.1000-6753.tces.190603",
+      "motor_execution_id": "bhexec_735cbf500f0a"
+    }
+  ],
+  "no_fit_performed": true,
+  "new_native_solves": 0
+}

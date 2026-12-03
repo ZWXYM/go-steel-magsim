@@ -20,7 +20,9 @@ from modules.material_library import MaterialLibrary
 from modules.platform_material_exports import PlatformMaterialExports
 from modules.material_loss_reference import MaterialLossReference,reference_csv,reference_bundle,json_bytes as loss_json_bytes
 from modules.baosteel_catalog_check import read_catalog_check
-from modules.published_loss_checks import figure_frequency_csv, read_baosteel_special_loss, read_published_loss_checks
+from modules.published_loss_checks import (
+    figure_frequency_csv, read_b27r095_zero_bias, read_baosteel_special_loss, read_published_loss_checks,
+)
 from modules.material_input_view import MaterialInputView
 from modules.calibrated_motor_preparation import CalibratedMotorPreparation
 from modules.calibrated_motor_native import CalibratedMotorNative
@@ -35,7 +37,7 @@ from modules.native_pair_exports import NativePairExports
 from modules.native_material_runs import NativeMaterialRuns
 from modules.torque_windows import TorqueWindows,create_torque_window_routes
 from modules.system_report import SystemReport,create_system_report_routes
-from modules.system_data import SystemData,create_system_data_routes
+from modules.system_data import SystemData,create_system_data_routes,csv_bytes as workpack_csv_bytes
 from modules.system_data_builder import SystemDataBuilder
 from modules.external_bh_intake import ExternalBHIntake, create_external_bh_routes
 from modules.measured_loop_loss import MeasuredLoopLoss, create_measured_loop_routes
@@ -239,7 +241,12 @@ def create_workbench(project,storage=None,root=None,script_history=None):
             _,special_loss=read_baosteel_special_loss(project)
         except ValueError:
             special_loss=None
-        return render_template('material_loss_reference.html',catalog_check=check,published=published,special_loss=special_loss)
+        try:
+            _,zero_bias=read_b27r095_zero_bias(project)
+        except ValueError:
+            zero_bias=None
+        return render_template('material_loss_reference.html',catalog_check=check,published=published,
+                               special_loss=special_loss,b27r095_zero_bias=zero_bias)
 
     @bp.get('/api/workbench/material-loss-reference/baosteel-check')
     def baosteel_catalog_check_download():
@@ -269,6 +276,14 @@ def create_workbench(project,storage=None,root=None,script_history=None):
         _,checks=read_published_loss_checks(project)
         return send_file(io.BytesIO(figure_frequency_csv(checks)),as_attachment=True,
                          download_name='B30P105_Zhao_Hu_Fig9_readings.csv',mimetype='text/csv')
+
+    @bp.get('/api/workbench/material-loss-reference/b27r095-zero-bias.csv')
+    def b27r095_zero_bias_download():
+        if request.args:
+            raise ValueError('同牌号零偏置对照不接受查询参数')
+        _,checks=read_b27r095_zero_bias(project)
+        return send_file(io.BytesIO(workpack_csv_bytes(checks['points'])),as_attachment=True,
+                         download_name='B27R095_Zhao_2020_figure4_zero_bias.csv',mimetype='text/csv')
 
     @bp.get('/api/workbench/material-loss-reference')
     def material_loss_reference_data():
@@ -458,6 +473,19 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     def bh_execution_review(artifact):
         from modules.motor_torque_review import review_execution
         return jsonify(review_execution(bh_execution,artifact))
+
+    @bp.get('/api/workbench/calibrated-motor/executions/<artifact>/compare/<repeat>')
+    def bh_compare_replicates(artifact,repeat):
+        from modules.torque_replicates import compare_replicates
+        response=jsonify(compare_replicates(bh_execution,artifact,repeat)[0])
+        response.headers['Cache-Control']='no-store'
+        return response
+
+    @bp.get('/api/workbench/calibrated-motor/executions/<artifact>/compare/<repeat>/bundle')
+    def bh_replicate_bundle(artifact,repeat):
+        from modules.torque_replicates import compare_replicates,replicate_bundle
+        bundle=replicate_bundle(*compare_replicates(bh_execution,artifact,repeat))
+        return send_file(bundle,as_attachment=True,download_name='paired_motor_torque.zip',mimetype='application/zip')
 
     @bp.get('/api/workbench/calibrated-motor/executions/<artifact>/review.md')
     def bh_execution_review_markdown(artifact):

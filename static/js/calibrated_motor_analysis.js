@@ -30,6 +30,7 @@ function bhaPlot(metrics,elementId='torque',valueKey='torque_Nm'){
  const add=(tag,attrs,text)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,value));if(text!==undefined)node.textContent=text;svg.append(node)};
  add('rect',{x:x(metrics.selected_window_ms[0]),y:25,width:x(metrics.selected_window_ms[1])-x(metrics.selected_window_ms[0]),height:225,fill:'#edf2f7'});
  add('path',{d:'M60 25V250H870',stroke:'#64748b',fill:'none'});
+ if(elementId==='repeatTorque')add('line',{x1:60,x2:870,y1:yy(0),y2:yy(0),stroke:'#64748b','stroke-dasharray':'4 4'});
  for(const v of [lo,(lo+hi)/2,hi])add('text',{x:5,y:yy(v)+4,'font-size':12},v.toFixed(3));
  for(const v of [x0,(x0+x1)/2,x1])add('text',{x:x(v),y:272,'font-size':12,'text-anchor':'middle'},v.toFixed(2)+' ms');
  add('polyline',{points:t.map((v,i)=>`${x(v)},${yy(y[i])}`).join(' '),stroke:'#2466ad','stroke-width':2,fill:'none'});
@@ -84,6 +85,7 @@ function bhaRenderLosses(record){
 function bhaActual(record){
  const signature=JSON.stringify([record.id,record.result,record.requested_protocol]);BHA.selectedExecution=record.id;
  const fixedURL=bhaRecordURL(record.id);if(fixedURL&&typeof history!=='undefined')history.replaceState(null,'',fixedURL);
+ bhaRepeatOptions(record);
  if(BHA.actualExecution===record.id&&BHA.actualSignature===signature)return;BHA.actualSignature=signature;
  BHA.actualExecution=record.id;BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=true;
  const saved=record.result,m=saved.metrics;bha$('actualPanel').hidden=false;bha$('actualStatus').textContent=`${record.id} / ${saved.material_name} · ${saved.model_version} · ${saved.measurement_protocol}`+(m.torque_numerical_acceptance===false?' · 原数值判据未通过（原值保留）':'');
@@ -124,6 +126,65 @@ function bhaActual(record){
  const markdown=bhaText('a','下载检查摘要');markdown.href='/api/workbench/calibrated-motor/executions/'+record.id+'/review.md';links.append(markdown);
  if(fixedURL){const permalink=bhaText('a','本条结果链接');permalink.href=fixedURL;links.append(permalink)}
 }
+function bhaResetRepeat(){
+ BHA.repeatGeneration=(BHA.repeatGeneration||0)+1;
+ bha$('repeatStatus').textContent='';
+ bha$('repeatError').textContent='';
+ bha$('repeatResults').hidden=true;
+ bha$('repeatDownload').removeAttribute('href');
+}
+function bhaRepeatOptions(record){
+ const options=(BHA.executionRows||[]).filter(row=>row.result_available&&row.id!==record.id&&row.analysis_plan_id===record.analysis_plan_id);
+ const key=JSON.stringify([record,...options].map(row=>[row.id,row.result.metrics.torque_csv_sha256]));
+ if(key===BHA.repeatOptionsKey)return;
+ BHA.repeatOptionsKey=key;
+ bhaResetRepeat();
+ bha$('repeatPanel').hidden=!options.length;
+ const select=bha$('repeatExecution');
+ select.replaceChildren();
+ for(const row of options){
+  const option=bhaText('option',row.id);
+  option.value=row.id;
+  select.append(option);
+ }
+}
+async function bhaLoadRepeat(){
+ const baseline=BHA.actualExecution,repeat=bha$('repeatExecution').value;
+ if(!/^bhexec_[a-f0-9]{12}$/.test(baseline)||!/^bhexec_[a-f0-9]{12}$/.test(repeat)||baseline===repeat)return;
+ bhaResetRepeat();
+ const generation=BHA.repeatGeneration;
+ const url='/api/workbench/calibrated-motor/executions/'+baseline+'/compare/'+repeat;
+ bha$('repeatStatus').textContent='正在读取两条官方转矩原表…';
+ try{
+  const report=await bhaAPI(url);
+  if(generation!==BHA.repeatGeneration||baseline!==BHA.actualExecution)return;
+  if(report.baseline.id!==baseline||report.repeat.id!==repeat)throw Error('返回的执行标识与选择不符');
+  const times=report.time_ms,start=times[0],stop=times[times.length-1];
+  const version=report.producer_hashes_equal?'两次执行的程序哈希一致。':'两次执行的程序哈希有差异，详见下载。';
+  const late=report.repeat.status==='completed_after_budget'?' 对照执行超过预算完成。':'';
+  const screen=report.repeat.original_screen_passed===false?' 对照执行的原数值判据未通过。':'';
+  bha$('repeatStatus').textContent=`${repeat} 减 ${baseline}，${report.samples} 点，${start}–${stop} ms。${version}${late}${screen}`;
+  const out=bha$('repeatMetrics');
+  out.replaceChildren();
+  for(const [label,value,note] of [
+   ['最大绝对差',report.max_abs_difference_Nm,'N·m · '+report.time_of_max_abs_difference_ms+' ms'],
+   ['时间加权均值差',report.time_weighted_mean_difference_Nm,'N·m'],
+   ['时间加权 RMS 差',report.time_weighted_rms_difference_Nm,'N·m']
+  ]){
+   const cell=document.createElement('div');
+   cell.append(bhaText('span',label),bhaText('strong',value.toPrecision(6)),bhaText('small',note));
+   out.append(cell);
+  }
+  bhaPlot({time_ms:times,torque_Nm:report.difference_Nm,selected_window_ms:[start,stop]},'repeatTorque');
+  bha$('repeatDownload').href=url+'/bundle';
+  bha$('repeatResults').hidden=false;
+ }catch(error){
+  if(generation===BHA.repeatGeneration&&baseline===BHA.actualExecution){
+   bha$('repeatStatus').textContent='';
+   bha$('repeatError').textContent=error.message;
+  }
+ }
+}
 async function bhaLoadReview(execution){
  const generation=BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=false;bha$('savedReviewError').textContent='';bha$('savedReviewStatus').textContent='正在读取已保存结果…';bha$('savedReviewPoints').replaceChildren();bha$('savedReviewSettings').textContent='';
  try{
@@ -156,9 +217,11 @@ async function bhaLoadExecutions(){
  if(r.result_available){const view=bhaText('button',r.catalog_loss?'查看转矩与损耗':'查看本材料转矩');view.onclick=()=>bhaActual(r);row.append(view)}out.append(row)}
  if(!rows.length)out.append(bhaText('p','当前计划没有执行任务；需先完成原生材料导入与分析工程准备。','muted'));
  const completedRows=rows.filter(r=>r.result_available),available=BHA.selectedExecution?completedRows.find(r=>r.id===BHA.selectedExecution):completedRows[0];
+ if(!available&&BHA.actualExecution){BHA.repeatOptionsKey=null;bhaResetRepeat()}
  if(available){bha$('planNotice').textContent=available.result.metrics.torque_numerical_acceptance===false?'本材料任务已完成，但原转矩数值判据未通过。原曲线完整保留，效率和最终排名保持禁用。':available.catalog_loss?'本案已保存官方转矩与损耗工程方案结果。':'本材料已有独立执行任务的官方转矩结果。仅整理转矩，效率和最终优化排名保持禁用。';bhaActual(available)}
  else{BHA.actualExecution=null;BHA.actualSignature=null;BHA.reviewGeneration=(BHA.reviewGeneration||0)+1;bha$('savedReviewPanel').hidden=true;bha$('actualPanel').hidden=true;bha$('planNotice').textContent=BHA.selectedExecution?'所选执行 '+BHA.selectedExecution+' 暂无可读结果；保留选择，请刷新或从执行记录选择其他结果。':rows.some(r=>r.status==='starting'||r.status==='running')?'本材料的独立转矩任务正在执行，请查看下方状态；效率和最终排名保持禁用。':rows.some(r=>r.status==='prepared')?'本材料的转矩任务已准备，等待手动开始；当前尚无可用转矩结果。':rows.some(r=>r.status==='failed'||r.status==='needs_attention')?'本材料暂无可用转矩结果；请检查下方失败或待处理记录，现场保留，不自动重试。':'当前校准材料尚无可用电机转矩结果。完成原生导入和分析工程准备后，可手动执行；本页不自动启动求解。'}
  if(rows.some(r=>r.status==='starting'||r.status==='running'))BHA.executionTimer=setTimeout(bhaLoadExecutions,3000);
 }
 if(typeof document!=='undefined'){bha$('refreshPlan').onclick=bhaLoadPlan;bha$('prepareModel').onclick=bhaPrepareModel;bha$('loadReference').onclick=bhaLoadReference;bha$('reference').onchange=bhaLoadReference;
+ bha$('repeatCompare').onclick=bhaLoadRepeat;bha$('repeatExecution').onchange=bhaResetRepeat;
  bha$('prepareExecution').onclick=()=>bhaExecutionAction('/api/workbench/calibrated-motor/executions',{analysis_plan:document.body.dataset.artifact});bha$('refreshExecutions').onclick=bhaLoadExecutions;bhaLoadPlan();bhaCatalog()}

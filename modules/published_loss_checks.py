@@ -9,6 +9,8 @@ SOURCE = 'go_steel_data/output/published_go_loss_checks_v1.json'
 SOURCE_SHA256 = 'b861aa5c60d6b6cea629366a80f14975ab5a44ee2e27430f1c31381f0c6bb150'
 BAOSTEEL_SPECIAL_SOURCE = 'go_steel_data/output/baosteel_special_operating_loss_2020_v1.json'
 BAOSTEEL_SPECIAL_SHA256 = '67bcdb021b58a3e984c02f2853d533544af6e4a1b10fdb5d4d359d4eb34c50e0'
+B27R095_ZERO_BIAS_SOURCE = 'go_steel_data/output/b27r095_zero_bias_checks_20261203.json'
+B27R095_ZERO_BIAS_SHA256 = '2c4c0424c3f4e6bebc058a6d0712ae7f30cfeef64664500035d268c1975fffe2'
 
 
 def read_published_loss_checks(project):
@@ -17,6 +19,10 @@ def read_published_loss_checks(project):
 
 def read_baosteel_special_loss(project):
     return _read_snapshot(project, BAOSTEEL_SPECIAL_SOURCE, BAOSTEEL_SPECIAL_SHA256)
+
+
+def read_b27r095_zero_bias(project):
+    return _read_snapshot(project, B27R095_ZERO_BIAS_SOURCE, B27R095_ZERO_BIAS_SHA256)
 
 
 def _read_snapshot(project, source, expected):

@@ -5,6 +5,7 @@ class Node {
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=nodes}
  setAttribute(name,value){this.attrs[name]=String(value)}
+ removeAttribute(name){delete this.attrs[name];delete this[name]}
  text(){return this.textContent+this.children.map(n=>n.text?n.text():String(n)).join(' ')}
 }
 function harness(api,search=''){
@@ -159,5 +160,26 @@ const current={id:'bhexec_aaaaaaaaaaaa',analysis_plan_id:'bhanalysis_aaaaaaaaaaa
  const model=harness(async(url,opt)=>opt.method==='POST'?waitingModel:url.endsWith('/resources')?{cpu_only:true}:url.includes('/analysis-plans/')?readyPlan:[]);model.context.bhaRenderPlan(readyPlan);
  const modelFirst=model.context.bhaPrepareModel();await model.context.bhaLoadPlan();assert.equal(model.nodes.get('prepareModel').disabled,true);await model.context.bhaPrepareModel();assert.equal(model.calls.filter(c=>c.method==='POST').length,1);
  finishModel(readyPlan);await modelFirst;assert.equal(model.nodes.get('prepareModel').disabled,false);
- console.log('Torque execution UI: separate actual/reference results, disabled resource failure, no automatic submit, stale response isolation: PASS');
+ const pairedURL='/api/workbench/calibrated-motor/executions/'+current.id+'/compare/'+second.id;
+ const pairedReport={baseline:{id:current.id},repeat:{id:second.id},samples:2,time_ms:[0,10],
+  producer_hashes_equal:false,difference_Nm:[0,2],max_abs_difference_Nm:2,time_of_max_abs_difference_ms:10,
+  time_weighted_mean_difference_Nm:1,time_weighted_rms_difference_Nm:Math.sqrt(2)};
+ let returnPair=async()=>pairedReport;
+ const comparison=harness(async url=>url===pairedURL?returnPair():url.endsWith('/resources')?{cpu_only:true}:[current,second]);
+ await comparison.context.bhaLoadExecutions();
+ assert.equal(comparison.nodes.get('repeatPanel').hidden,false);
+ comparison.nodes.get('repeatExecution').value=second.id;
+ await comparison.context.bhaLoadRepeat();
+ assert.equal(comparison.nodes.get('repeatResults').hidden,false);
+ assert.match(comparison.nodes.get('repeatStatus').text(),/程序哈希有差异/);
+ assert.match(comparison.nodes.get('repeatMetrics').text(),/最大绝对差.*2\.00000.*10 ms/);
+ assert.equal(comparison.nodes.get('repeatDownload').href,pairedURL+'/bundle');
+ let finishPair;const waitingPair=new Promise(resolve=>finishPair=resolve);returnPair=()=>waitingPair;
+ const delayedPair=comparison.context.bhaLoadRepeat();
+ comparison.context.bhaActual(second);
+ finishPair(pairedReport);await delayedPair;
+ assert.equal(comparison.nodes.get('repeatResults').hidden,true);
+ assert.equal(comparison.nodes.get('repeatDownload').href,undefined);
+ assert.ok(comparison.calls.every(call=>call.method==='GET'));
+ console.log('Torque execution UI: saved results, read-only paired torque, no automatic submit, stale response isolation: PASS');
 })().catch(error=>{console.error(error);process.exitCode=1});

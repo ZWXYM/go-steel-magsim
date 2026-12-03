@@ -16,7 +16,7 @@ from flask import Flask
 from modules.baosteel_catalog_check import SOURCE as STANDARD_CHECK
 from modules.frequency_loss_validation import read_frequency_table
 from modules.material_loss_reference import MaterialLossReference, GRADES, reference_csv, reference_bundle
-from modules.published_loss_checks import BAOSTEEL_SPECIAL_SOURCE, SOURCE as PUBLISHED_CHECKS
+from modules.published_loss_checks import BAOSTEEL_SPECIAL_SOURCE, B27R095_ZERO_BIAS_SOURCE, SOURCE as PUBLISHED_CHECKS
 from modules.workbench_routes import create_workbench
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -175,6 +175,35 @@ class LossReferenceTests(unittest.TestCase):
         self.assertEqual(client.get(base + 'published-checks').status_code, 400)
         self.assertNotIn('同牌号发表实测对照', client.get('/material-loss-reference').get_data(as_text=True))
         self.assertEqual(client.get(base.rstrip('/')).status_code, 200)
+
+    def test_B27R095_zero_bias_figure_values_remain_bound_to_the_saved_formula(self):
+        source = (PROJECT / B27R095_ZERO_BIAS_SOURCE).read_bytes()
+        copied = self.project / B27R095_ZERO_BIAS_SOURCE
+        copied.write_bytes(source)
+        client = self.client()
+        page = client.get('/material-loss-reference').get_data(as_text=True)
+        self.assertIn('B27R095 的 50 Hz 零偏置总损耗', page)
+        self.assertIn('0.802', page)
+        self.assertIn('0.901', page)
+        route = '/api/workbench/material-loss-reference/b27r095-zero-bias.csv'
+        with client.get(route) as response:
+            self.assertEqual(response.status_code, 200)
+            rows = list(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig'))))
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(set((r['Hdc_A_per_m'],r['frequency_Hz']) for r in rows), {('0','50')})
+        model = json.loads(source)['saved_model']
+        c = model['coefficients']
+        self.assertEqual((c['Y'],c['Kdc']), (2,0))
+        self.assertEqual(set(r['motor_execution_id'] for r in rows), {model['execution_id']})
+        for row in rows:
+            peak = float(row['B_peak_T'])
+            expected = (c['Kh']*50*peak**2+c['Kc']*(50*peak)**2+c['Ke']*(50*peak)**1.5)/model['assumed_density_kg_per_m3']
+            self.assertAlmostEqual(float(row['frozen_catalog_formula_W_per_kg']), expected, places=12)
+        self.assertEqual(client.get(route+'?frequency=60').status_code, 400)
+        copied.write_bytes(source+b'\n')
+        self.assertEqual(client.get(route).status_code, 400)
+        self.assertNotIn('B27R095 的 50 Hz 零偏置总损耗', client.get('/material-loss-reference').get_data(as_text=True))
+        self.assertEqual(client.get('/api/workbench/material-loss-reference').status_code, 200)
 
     def test_bao_steel_special_loss_keeps_published_conditions_and_download_identity(self):
         source = (PROJECT / BAOSTEEL_SPECIAL_SOURCE).read_bytes()
