@@ -262,6 +262,13 @@ class MotorWaveforms:
                              if k not in ('model_physics_audit', 'comparison_eligibility')}
         return record, paths
 
+    def torque_source(self, dataset, case):
+        record, paths = self._read(dataset, case)
+        blob = paths['torque'].read_bytes()
+        if hashlib.sha256(blob).hexdigest() != record['csv_sha256']['torque']:
+            raise ValueError('已核对的官方转矩在读取期间改变')
+        return record, blob
+
     def compare(self, data):
         if not isinstance(data, dict) or set(data) != {'selection'}:
             raise ValueError('请明确选择官方算例')

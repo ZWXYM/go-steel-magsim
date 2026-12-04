@@ -99,7 +99,7 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     bp.register_blueprint(create_motor_loss_basis_routes(MotorLossBasis(bh_execution, data_manager.packages)))
     studies=MotorConstraintStudies(optimization,storage/'optimization_sensitivity')
     bp.register_blueprint(create_constraint_study_routes(studies))
-    bp.register_blueprint(create_screening_comparison_routes(MotorScreeningComparison(optimization)))
+    bp.register_blueprint(create_screening_comparison_routes(MotorScreeningComparison(optimization, waveforms)))
     from modules.motor_study_applications import MotorStudyApplications,create_study_application_routes
     study_applications=MotorStudyApplications(studies,storage/'optimization_study_applications')
     bp.register_blueprint(create_study_application_routes(study_applications))

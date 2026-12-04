@@ -4,13 +4,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 from flask import Blueprint, Flask, jsonify
 
 from modules.motor_optimization import DEFAULT_CONFIG, MotorOptimization, screen_rows
 from modules.motor_screening_comparison import MotorScreeningComparison, create_screening_comparison_routes
-from modules.system_data import json_bytes, verify_package
+from modules.system_data import json_bytes, sha256, verify_package
 from modules.system_data_optimization import FILES
 
 
@@ -134,6 +135,38 @@ class MotorScreeningComparisonTests(unittest.TestCase):
         self.write_report(report)
         with self.assertRaisesRegex(ValueError, '门限余量不一致'):
             self.compare.compare(LEFT, RIGHT)
+
+    def test_torque_pair_uses_frozen_sources_and_deduplicates_same_baseline(self):
+        report = json.loads(self.optimization.artifact(RIGHT, 'analysis.json').read_bytes())
+        torque = {'case_01': b'time,torque\n0,1.25\n', 'case_02': b'time,torque\n0,1.5\n'}
+        report['dataset']['source_hashes'] = {
+            case + '/reports' + chr(92) + 'Torque Plots.csv': sha256(blob) for case, blob in torque.items()}
+        self.write_report(report)
+        self.compare.waveforms = Mock()
+        wave = dict(time_ms=[0], selected_window_ms=[0, 10], accepted=True,
+                    measurement_protocol='v8_2_cycle1')
+        self.compare.waveforms.torque_source.side_effect = lambda dataset, case: (wave, torque[case])
+        _, _, binding = self.compare.saved.read(RIGHT)
+
+        bundle = self.compare.torque_pair(RIGHT, 'case_02', binding).read()
+        verify_package(bundle)
+        with ZipFile(io.BytesIO(bundle)) as archive:
+            self.assertEqual(archive.read('official/candidate.csv'), torque['case_02'])
+            self.assertEqual(archive.read('official/ripple_reference.csv'), torque['case_01'])
+            self.assertEqual(archive.read('source/analysis.json'), self.optimization.artifact(RIGHT, 'analysis.json').read_bytes())
+            metadata = json.loads(archive.read('index.json'))
+            self.assertEqual(metadata['roles']['ripple_reference'], metadata['roles']['torque_reference'])
+            self.assertEqual(len(archive.namelist()), 5)
+
+        with self.assertRaisesRegex(ValueError, '筛选来源已变化'):
+            self.compare.torque_pair(RIGHT, 'case_02', 'stale')
+        with self.assertRaisesRegex(ValueError, '缺少已绑定'):
+            self.compare.torque_pair(RIGHT, 'case_03', binding)
+        with self.assertRaisesRegex(ValueError, '缺少已绑定'):
+            self.compare.torque_pair(RIGHT, 'case_01', binding)
+        torque['case_02'] = b'time,torque\n0,1.75\n'
+        with self.assertRaisesRegex(ValueError, '源哈希或协议不符'):
+            self.compare.torque_pair(RIGHT, 'case_02', binding)
 
     def test_page_and_read_only_endpoints_use_an_exact_pair(self):
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'templates'))

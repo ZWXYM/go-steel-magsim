@@ -2,12 +2,14 @@
 
 import io
 import json
+import re
 from collections import defaultdict
 
 from flask import Blueprint, jsonify, render_template, request, send_file
 
 from modules.motor_optimization import finite, validate_config
-from modules.system_data import csv_bytes, json_bytes, sha256, workpack_bytes
+from modules.motor_waveforms import BOUND_ARCHIVE, FINAL_ARCHIVE, FILES as WAVEFORM_FILES
+from modules.system_data import SHA256, csv_bytes, json_bytes, sha256, workpack_bytes
 from modules.system_data_optimization import SavedOptimizationExports
 
 
@@ -111,9 +113,41 @@ def comparable_materials(left, right):
     return sorted(pairs, key=lambda row: row['material']), sorted(ambiguous)
 
 
+def saved_torque_sources(report):
+    dataset = report['dataset']
+    dataset_id = dataset['id']
+    raw = dataset.get('source_hashes', {})
+    if not isinstance(raw, dict):
+        return {}
+    sources = {name.replace('\\', '/'): digest for name, digest in raw.items()}
+    if len(raw) != len(sources):
+        return {}
+    eligible = {}
+    for row in dataset['rows']:
+        if row.get('input_source') != 'official_CSV_verified':
+            continue
+        case = row['case']
+        if dataset_id == BOUND_ARCHIVE:
+            prefix = row.get('actual_csv_prefix')
+            if not prefix:
+                continue
+            name = f'bound_archive/{case}/{prefix}_{WAVEFORM_FILES["torque"]}'
+        elif dataset_id == FINAL_ARCHIVE:
+            name = f'archive/{case}/final_resolved_{WAVEFORM_FILES["torque"]}'
+        elif re.fullmatch(r'scan_[a-f0-9]{12}', dataset_id):
+            name = f'{case}/{WAVEFORM_FILES["torque"]}'
+        else:
+            continue
+        digest = sources.get(name)
+        if isinstance(digest, str) and SHA256.fullmatch(digest):
+            eligible[case] = dict(path=name, sha256=digest)
+    return eligible
+
+
 class MotorScreeningComparison:
-    def __init__(self, optimization):
+    def __init__(self, optimization, waveforms=None):
         self.saved = SavedOptimizationExports(optimization)
+        self.waveforms = waveforms
         self.author_catalog = optimization.root / 'motor/v8_1/manifest.json'
 
     def compare(self, left_id, right_id):
@@ -137,6 +171,38 @@ class MotorScreeningComparison:
                           material_pairs=pairs, ambiguous_materials=ambiguous, new_native_solves=0, new_analyses=0,
                           scope='逐份报告按原门限计算余量。并列材料决策使用各自的场解、基准和损耗对象。')
         return comparison, {'left': left_files, 'right': right_files}
+
+    def torque_pair(self, analysis_id, case, binding):
+        report, originals, current = self.saved.read(analysis_id)
+        if binding != current:
+            raise ValueError('筛选来源已变化，请重新打开对照页')
+        sources = saved_torque_sources(report)
+        roles = dict(candidate=case, ripple_reference=report['reference'], torque_reference=report['torque_reference'])
+        if (self.waveforms is None or case in (report['reference'], report['torque_reference'])
+                or any(value not in sources for value in roles.values())):
+            raise ValueError('本筛选缺少已绑定的候选或基准官方转矩原表')
+        dataset = report['dataset']
+        files = {'source/analysis.json': originals['analysis.json']}
+        indexed, checked = {}, {}
+        for role, value in roles.items():
+            bound = sources[value]
+            if value not in checked:
+                native, blob = self.waveforms.torque_source(dataset['id'], value)
+                if (sha256(blob) != bound['sha256']
+                        or native['measurement_protocol'] != dataset['measurement_protocol']):
+                    raise ValueError('当前官方转矩与保存筛选源哈希或协议不符')
+                target = 'official/' + role + '.csv'
+                files[target] = blob
+                checked[value] = dict(case=value, **bound, package_path=target, sample_count=len(native['time_ms']),
+                                      selected_window_ms=native['selected_window_ms'],
+                                      accepted=native['accepted'])
+            indexed[role] = checked[value]
+        files['index.json'] = json_bytes(dict(
+            schema='screening_official_torque_pair_v1', analysis=analysis_id, dataset=dataset['id'],
+            model_version=dataset['version'], measurement_protocol=dataset['measurement_protocol'],
+            source_binding_sha256=current, source_analysis_sha256=sha256(originals['analysis.json']),
+            roles=indexed, new_native_solves=0))
+        return io.BytesIO(workpack_bytes(files))
 
     def bundle(self, left, right, binding):
         comparison, sources = self.compare(left, right)
@@ -170,14 +236,20 @@ def create_screening_comparison_routes(manager):
 
     @bp.get('/motor-screening-comparison')
     def page():
-        data, error = None, None
+        data, error, torque_cases = None, None, {}
         if 'left' in request.args and 'right' in request.args:
             try:
-                data, _ = manager.compare(*selection())
+                data, sources = manager.compare(*selection())
+                for side, originals in sources.items():
+                    report = json.loads(originals['analysis.json'])
+                    available = saved_torque_sources(report)
+                    references = {report['reference'], report['torque_reference']}
+                    if manager.waveforms is not None and references <= available.keys():
+                        torque_cases[data[side]['id']] = available.keys() - references
             except (ValueError, KeyError, OSError, TypeError) as failure:
                 error = str(failure)
         return render_template('motor_screening_comparison.html', screens=manager.saved.catalog(),
-                               data=data, error=error, gate_keys=GATE_KEYS,
+                               data=data, error=error, gate_keys=GATE_KEYS, torque_cases=torque_cases,
                                left=request.args.get('left'), right=request.args.get('right')), 400 if error else 200
 
     @bp.get('/api/workbench/optimization/screening-comparison')
@@ -193,6 +265,16 @@ def create_screening_comparison_routes(manager):
             raise ValueError('请使用已核对筛选来源的下载链接')
         response = send_file(manager.bundle(*selection(), request.args['source']), as_attachment=True,
                              mimetype='application/zip', download_name='motor_screening_comparison.zip')
+        response.cache_control.no_store = True
+        return response
+
+    @bp.get('/api/workbench/optimization/<analysis_id>/official-torque.zip')
+    def official_torque(analysis_id):
+        if any(len(request.args.getlist(name)) != 1 for name in ('case', 'source')):
+            raise ValueError('请选择已绑定原筛选的候选转矩')
+        result = manager.torque_pair(analysis_id, request.args['case'], request.args['source'])
+        response = send_file(result, as_attachment=True, mimetype='application/zip',
+                             download_name='screening_official_torque.zip')
         response.cache_control.no_store = True
         return response
 
