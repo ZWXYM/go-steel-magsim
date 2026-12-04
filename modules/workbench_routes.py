@@ -49,6 +49,7 @@ from modules.loss_model_review import LossModelReview, create_loss_model_review_
 from modules.motor_loss_scenarios import MotorLossScenarios, create_motor_loss_scenario_routes
 from modules.motor_loss_basis import MotorLossBasis, create_motor_loss_basis_routes
 from modules.motor_constraint_studies import MotorConstraintStudies,create_constraint_study_routes
+from modules.motor_screening_comparison import MotorScreeningComparison, create_screening_comparison_routes
 from modules.calibration_regularized import default_eligible
 
 SYSTEM_GUIDE_DOCUMENTS=frozenset(('system_user_guide.md','custom_material_full_chain_20261020.md','batch_result_views_20261020.md',
@@ -98,6 +99,7 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     bp.register_blueprint(create_motor_loss_basis_routes(MotorLossBasis(bh_execution, data_manager.packages)))
     studies=MotorConstraintStudies(optimization,storage/'optimization_sensitivity')
     bp.register_blueprint(create_constraint_study_routes(studies))
+    bp.register_blueprint(create_screening_comparison_routes(MotorScreeningComparison(optimization)))
     from modules.motor_study_applications import MotorStudyApplications,create_study_application_routes
     study_applications=MotorStudyApplications(studies,storage/'optimization_study_applications')
     bp.register_blueprint(create_study_application_routes(study_applications))

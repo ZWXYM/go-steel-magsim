@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>电机筛选余量对照</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #1e293b; background: #f4f7fb; font: 15px system-ui, "Microsoft YaHei", sans-serif; }
+        header { background: #162b43; color: #fff; padding: 22px max(20px, calc((100vw - 1192px)/2)); }
+        header h1 { font-size: 23px; margin: 0 0 10px; }
+        header a { color: #c4dbf9; }
+        a { color: #1c5d9f; }
+        main { width: min(100%, 1240px); margin: auto; padding: 24px; }
+        section, form { background: white; border: 1px solid #dae4ef; border-radius: 9px; padding: 20px; margin-bottom: 18px; }
+        p { line-height: 1.6; margin: 8px 0 12px; }
+        h2 { margin: 0 0 10px; font-size: 19px; }
+        .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 14px; }
+        label { display: grid; gap: 6px; font-weight: 600; }
+        select, button { font: inherit; padding: 9px 12px; border-radius: 6px; }
+        select { min-width: 0; width: 100%; color: #1e293b; border: 1px solid #a4b7cc; background: #fcfdff; }
+        button, .download { border: 1px solid #225f9a; padding: 9px 14px; border-radius: 6px; background: #225f9a; color: #fff; text-decoration: none; }
+        button { cursor: pointer; }
+        .status { background: #fff4da; border-left: 4px solid #b1780b; padding: 10px 12px; }
+        .muted { color: #52647b; }
+        .fail { color: #9a3222; }
+        .pass { color: #12633e; }
+        .table-wrap { overflow: auto; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e3eaf3; white-space: nowrap; }
+        th { background: #f0f5fb; }
+        code { overflow-wrap: anywhere; font-size: 12px; }
+        td:last-child { white-space: normal; min-width: 125px; }
+        @media (max-width: 650px) {
+            main { padding: 14px; }
+            section, form { padding: 14px; }
+            .fields { grid-template-columns: minmax(0, 1fr); }
+            .matched { table-layout: fixed; font-size: 13px; }
+            .matched th, .matched td { white-space: normal; min-width: 0; padding: 8px 6px; }
+            .matched th:first-child { width: 32%; overflow-wrap: anywhere; }
+        }
+    </style>
+</head>
+<body>
+<header><h1>电机筛选余量对照</h1><a href="/motor-optimization">电机优化</a>　<a href="/system">系统首页</a></header>
+{% macro margin(gate) %}
+    {% if gate.margin_pctpt is none %}—{% else %}
+        <span class="{{ 'pass' if gate.margin_pctpt >= 0 else 'fail' }}">{{ '%+.2f'|format(gate.margin_pctpt) }}</span>
+    {% endif %}
+{% endmacro %}
+<main>
+    <form action="{{ url_for('.page') }}" method="get">
+        <div class="fields">
+        {% for id, title, selected in [('left', '筛选 A', left), ('right', '筛选 B', right)] %}
+            <label for="{{ id }}">{{ title }}
+                <select id="{{ id }}" name="{{ id }}" required>
+                    <option value="">选择一份已保存筛选</option>
+                    {% for screen in screens if screen.readable %}
+                    <option value="{{ screen.id }}" {% if selected == screen.id %}selected{% endif %}>{{ screen.id }} · {{ screen.dataset }} · {{ screen.meets_limits_count }} 项满足</option>
+                    {% endfor %}
+                </select>
+            </label>
+        {% endfor %}
+        </div>
+        <button type="submit">查看约束余量</button>
+        {% if screens|selectattr('readable', 'equalto', false)|list %}<p class="muted">有筛选文件缺失或不可读。原记录仍可从电机优化页检查。</p>{% endif %}
+        {% if not screens %}<p class="muted">可在电机优化页先保存一次筛选。</p>{% endif %}
+    </form>
+    {% if error %}<p class="status" role="alert">{{ error }}</p>{% endif %}
+    {% if data %}
+    <section>
+        <h2>同牌号判定</h2>
+        <p>余量单位为百分点。负值表示该条约束未达要求。A、B 的门限和结果均取自保存报告。</p>
+        {% if not data.can_align_rules %}
+        <p class="status">{{ '筛选规则不同。' if not data.requirements.same_config else '' }}{{ '测量协议不同。' if not data.requirements.same_measurement_protocol else '' }}{{ '比较基准不同。' if not data.requirements.same_reference_material else '' }}{{ '转矩基准不同。' if not data.requirements.same_torque_reference_material else '' }}各份余量见下表。</p>
+        {% elif not data.material_pairs %}
+        <p class="status">两份报告没有可唯一对应的同名候选。各份余量见下表。</p>
+        {% else %}
+        {% if not data.same_model_version %}<p class="status">两份结果的模型版本不同。每列均使用本组场解及损耗范围。</p>{% endif %}
+        <div class="table-wrap" tabindex="0" aria-label="横向滚动查看同牌号判定">
+            <table class="matched" aria-label="同牌号判定表">
+                <thead><tr><th scope="col">材料</th><th scope="col">A 脉动余量</th><th scope="col">B 脉动余量</th><th scope="col">A 判定</th><th scope="col">B 判定</th></tr></thead>
+                <tbody>{% for pair in data.material_pairs %}
+                <tr><th scope="row">{{ pair.material }}</th>
+                    {% for value in [pair.left.gates.ripple, pair.right.gates.ripple] %}
+                    <td>{{ margin(value) }}{% if value.actual_pct is not none %}<br><span class="muted">实际降幅 {{ '%.2f'|format(value.actual_pct) }}%</span>{% endif %}</td>
+                    {% endfor %}
+                    <td class="{{ 'pass' if pair.left.meets_limits else 'fail' }}">{{ '满足' if pair.left.meets_limits else '未满足' }}</td>
+                    <td class="{{ 'pass' if pair.right.meets_limits else 'fail' }}">{{ '满足' if pair.right.meets_limits else '未满足' }}</td></tr>
+                {% endfor %}</tbody>
+            </table>
+        </div>
+        {% endif %}
+        {% if data.ambiguous_materials %}<p class="muted">同名多案，需按原案例辨认。{{ data.ambiguous_materials|join('、') }}</p>{% endif %}
+        <p><a class="download" href="{{ url_for('.download', left=data.left.id, right=data.right.id, source=data.source_pair_sha256) }}">下载原筛选与余量 CSV</a></p>
+    </section>
+    {% for title, screen in [('筛选 A', data.left), ('筛选 B', data.right)] %}
+    <section>
+        <h2>{{ title }} · {{ screen.feasible_count }} 项满足</h2>
+        <p><a href="/motor-optimization?analysis={{ screen.id }}">{{ screen.id }}</a> · {{ screen.dataset }} · {{ screen.model_version }}</p>
+        <p>{{ screen.measurement_protocol }} · 基准 {{ screen.reference_material }} · 转矩基准 {{ screen.torque_reference_material }}</p>
+        <p>要求脉动至少降低 {{ screen.config.min_ripple_reduction_pct }}%，铁损最多增加 {{ screen.config.max_iron_loss_increase_pct }}%，转矩至少变化 {{ '%+g'|format(screen.config.min_torque_change_pct) }}%。</p>
+        {% if screen.source_scope or screen.data_usage.note %}<p class="muted">{{ screen.source_scope }} {{ screen.data_usage.note }}</p>{% endif %}
+        <div class="table-wrap" tabindex="0" aria-label="{{ title }} 全部案例余量">
+            <table>
+            <thead><tr><th scope="col">材料 / 案例</th><th scope="col">脉动余量</th><th scope="col">铁损余量</th><th scope="col">转矩余量</th><th scope="col">原判定及原因</th></tr></thead>
+            <tbody>{% for row in screen.rows %}
+            <tr><th scope="row">{{ row.material }}<br><code>{{ row.case }}</code>{% if row.is_reference %} · 基准{% endif %}</th>
+            {% for key in gate_keys %}<td>{{ margin(row.gates[key]) }}</td>{% endfor %}
+            <td><span class="{{ 'pass' if row.meets_limits else 'fail' }}">{{ '满足' if row.meets_limits else '未满足' }}</span>{% if row.reasons %}<br>{{ row.reasons|join('、') }}{% endif %}</td></tr>
+            {% endfor %}</tbody>
+            </table>
+        </div>
+    </section>
+    {% endfor %}
+    {% endif %}
+</main>
+</body>
+</html>
