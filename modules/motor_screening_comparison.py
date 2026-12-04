@@ -4,11 +4,12 @@ import io
 import json
 import re
 from collections import defaultdict
+from pathlib import PurePosixPath
 
 from flask import Blueprint, jsonify, render_template, request, send_file
 
 from modules.motor_optimization import finite, validate_config
-from modules.motor_waveforms import BOUND_ARCHIVE, FINAL_ARCHIVE, FILES as WAVEFORM_FILES
+from modules.motor_waveforms import BOUND_ARCHIVE, FINAL_ARCHIVE, FILES as WAVEFORM_FILES, OPTIONAL_FILES
 from modules.system_data import SHA256, csv_bytes, json_bytes, sha256, workpack_bytes
 from modules.system_data_optimization import SavedOptimizationExports
 
@@ -21,6 +22,7 @@ GATES = (
     ('torque', '平均转矩变化', 'torque_change_pct', 'min_torque_change_pct', 1),
 )
 GATE_KEYS = tuple(gate[0] for gate in GATES)
+REQUIRED_WAVEFORMS = set(WAVEFORM_FILES) - set(OPTIONAL_FILES)
 
 
 def material_catalog(path):
@@ -113,7 +115,7 @@ def comparable_materials(left, right):
     return sorted(pairs, key=lambda row: row['material']), sorted(ambiguous)
 
 
-def saved_torque_sources(report):
+def saved_waveform_sources(report):
     dataset = report['dataset']
     dataset_id = dataset['id']
     raw = dataset.get('source_hashes', {})
@@ -131,16 +133,21 @@ def saved_torque_sources(report):
             prefix = row.get('actual_csv_prefix')
             if not prefix:
                 continue
-            name = f'bound_archive/{case}/{prefix}_{WAVEFORM_FILES["torque"]}'
+            start = f'bound_archive/{case}/{prefix}_'
         elif dataset_id == FINAL_ARCHIVE:
-            name = f'archive/{case}/final_resolved_{WAVEFORM_FILES["torque"]}'
+            start = f'archive/{case}/final_resolved_'
         elif re.fullmatch(r'scan_[a-f0-9]{12}', dataset_id):
-            name = f'{case}/{WAVEFORM_FILES["torque"]}'
+            start = f'{case}/'
         else:
             continue
-        digest = sources.get(name)
-        if isinstance(digest, str) and SHA256.fullmatch(digest):
-            eligible[case] = dict(path=name, sha256=digest)
+        files = {}
+        for signal, relative in WAVEFORM_FILES.items():
+            name = start + relative
+            digest = sources.get(name)
+            if isinstance(digest, str) and SHA256.fullmatch(digest):
+                files[signal] = dict(path=name, sha256=digest)
+        if files:
+            eligible[case] = files
     return eligible
 
 
@@ -177,20 +184,23 @@ class MotorScreeningComparison:
                           scope='逐份报告按原门限计算余量。并列材料决策使用各自的场解、基准和损耗对象。')
         return comparison, {'left': left_files, 'right': right_files}
 
-    def torque_pair(self, analysis_id, case, binding):
+    def _official_pair(self, analysis_id, case, binding, required):
         report, originals, current = self.saved.read(analysis_id)
         if binding != current:
             raise ValueError('筛选来源已变化，请重新打开对照页')
-        sources = saved_torque_sources(report)
+        sources = saved_waveform_sources(report)
         roles = dict(candidate=case, ripple_reference=report['reference'], torque_reference=report['torque_reference'])
         if (self.waveforms is None or case in (report['reference'], report['torque_reference'])
-                or any(value not in sources for value in roles.values())):
-            raise ValueError('本筛选缺少已绑定的候选或基准官方转矩原表')
-        dataset = report['dataset']
+                or any(not required <= sources.get(value, {}).keys() for value in roles.values())):
+            raise ValueError('本筛选缺少已绑定的候选或基准官方波形原表')
+        return report['dataset'], originals, roles, sources
+
+    def torque_pair(self, analysis_id, case, binding):
+        dataset, originals, roles, sources = self._official_pair(analysis_id, case, binding, {'torque'})
         files = {'source/analysis.json': originals['analysis.json']}
         indexed, checked = {}, {}
         for role, value in roles.items():
-            bound = sources[value]
+            bound = sources[value]['torque']
             if value not in checked:
                 native, blob = self.waveforms.torque_source(dataset['id'], value)
                 if (sha256(blob) != bound['sha256']
@@ -205,8 +215,50 @@ class MotorScreeningComparison:
         files['index.json'] = json_bytes(dict(
             schema='screening_official_torque_pair_v1', analysis=analysis_id, dataset=dataset['id'],
             model_version=dataset['version'], measurement_protocol=dataset['measurement_protocol'],
-            source_binding_sha256=current, source_analysis_sha256=sha256(originals['analysis.json']),
+            source_binding_sha256=binding, source_analysis_sha256=sha256(originals['analysis.json']),
             roles=indexed, new_native_solves=0))
+        return io.BytesIO(workpack_bytes(files))
+
+    def waveform_pair(self, analysis_id, case, binding):
+        dataset, originals, roles, sources = self._official_pair(analysis_id, case, binding, REQUIRED_WAVEFORMS)
+        rows = {row['case']: row for row in dataset['rows']}
+        files = {'source/analysis.json': originals['analysis.json']}
+        indexed, checked, time_grids = {}, {}, []
+        for role, value in roles.items():
+            if value not in checked:
+                native, blobs = self.waveforms.original_sources(dataset['id'], value)
+                if (native['measurement_protocol'] != dataset['measurement_protocol']
+                        or not REQUIRED_WAVEFORMS <= blobs.keys()):
+                    raise ValueError('当前官方波形缺少原表或与保存筛选协议不符')
+                bound = sources[value]
+                exported, omitted = {}, {}
+                for signal, relative in WAVEFORM_FILES.items():
+                    if signal not in bound:
+                        omitted[signal] = '保存筛选未绑定该原表'
+                        continue
+                    if signal not in blobs:
+                        if signal == 'drive_current' and native.get('drive_current_error'):
+                            omitted[signal] = native['drive_current_error']
+                            continue
+                        raise ValueError('保存筛选已绑定的官方波形当前不可核对：'+signal)
+                    blob = blobs[signal]
+                    if sha256(blob) != bound[signal]['sha256']:
+                        raise ValueError('当前官方波形与保存筛选源哈希不符：'+signal)
+                    target = f'official/{role}/{PurePosixPath(relative).name}'
+                    files[target] = blob
+                    exported[signal] = dict(**bound[signal], package_path=target)
+                time_grids.append(native['time_ms'])
+                checked[value] = dict(case=value, material=rows[value]['material'], files=exported, omitted=omitted,
+                                      source_version=native.get('source_version') or native['model_version'],
+                                      sample_count=len(native['time_ms']), selected_window_ms=native['selected_window_ms'],
+                                      accepted=native['accepted'])
+            indexed[role] = checked[value]
+        files['index.json'] = json_bytes(dict(
+            schema='screening_official_waveform_pair_v1', analysis=analysis_id, dataset=dataset['id'],
+            model_version=dataset['version'], measurement_protocol=dataset['measurement_protocol'],
+            source_binding_sha256=binding, source_analysis_sha256=sha256(originals['analysis.json']),
+            source_scope=dataset.get('scope'), roles=indexed, new_native_solves=0,
+            shared_time_grid=all(grid == time_grids[0] for grid in time_grids)))
         return io.BytesIO(workpack_bytes(files))
 
     def bundle(self, left, right, binding):
@@ -241,7 +293,7 @@ def create_screening_comparison_routes(manager):
 
     @bp.get('/motor-screening-comparison')
     def page():
-        data, error, details, torque_cases = None, None, [], {}
+        data, error, details, torque_cases, waveform_cases = None, None, [], {}, {}
         left = request.args.getlist('left')
         right = request.args.getlist('right')
         if left or right:
@@ -257,14 +309,18 @@ def create_screening_comparison_routes(manager):
                     details = [('保存筛选', single)]
                 for source in originals.values():
                     report = json.loads(source['analysis.json'])
-                    available = saved_torque_sources(report)
                     references = {report['reference'], report['torque_reference']}
-                    if manager.waveforms is not None and references <= available.keys():
-                        torque_cases[report['id']] = available.keys() - references
+                    sources = saved_waveform_sources(report)
+                    if manager.waveforms is not None:
+                        for required, cases in (({'torque'}, torque_cases), (REQUIRED_WAVEFORMS, waveform_cases)):
+                            available = {case for case, files in sources.items() if required <= files.keys()}
+                            if references <= available:
+                                cases[report['id']] = available - references
             except (ValueError, KeyError, OSError, TypeError) as failure:
                 error = str(failure)
         return render_template('motor_screening_comparison.html', screens=manager.saved.catalog(),
                                data=data, error=error, details=details, gate_keys=GATE_KEYS, torque_cases=torque_cases,
+                               waveform_cases=waveform_cases,
                                left=request.args.get('left'), right=request.args.get('right')), 400 if error else 200
 
     @bp.get('/api/workbench/optimization/screening-comparison')
@@ -290,6 +346,16 @@ def create_screening_comparison_routes(manager):
         result = manager.torque_pair(analysis_id, request.args['case'], request.args['source'])
         response = send_file(result, as_attachment=True, mimetype='application/zip',
                              download_name='screening_official_torque.zip')
+        response.cache_control.no_store = True
+        return response
+
+    @bp.get('/api/workbench/optimization/<analysis_id>/official-waveforms.zip')
+    def official_waveforms(analysis_id):
+        if any(len(request.args.getlist(name)) != 1 for name in ('case', 'source')):
+            raise ValueError('请选择已绑定原筛选的候选波形')
+        result = manager.waveform_pair(analysis_id, request.args['case'], request.args['source'])
+        response = send_file(result, as_attachment=True, mimetype='application/zip',
+                             download_name='screening_official_waveforms.zip')
         response.cache_control.no_store = True
         return response
 

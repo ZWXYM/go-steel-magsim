@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 from flask import Blueprint, Flask, jsonify
 
+from modules.motor_waveforms import FILES as WAVEFORMS
 from modules.motor_optimization import DEFAULT_CONFIG, MotorOptimization, screen_rows
 from modules.motor_screening_comparison import MotorScreeningComparison, create_screening_comparison_routes
 from modules.system_data import json_bytes, sha256, verify_package
@@ -168,6 +169,62 @@ class MotorScreeningComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '源哈希或协议不符'):
             self.compare.torque_pair(RIGHT, 'case_02', binding)
 
+
+    def waveform_fixture(self):
+        report = json.loads(self.optimization.artifact(RIGHT, 'analysis.json').read_bytes())
+        blobs = {case: {signal: f'{case},{signal}\n'.encode() for signal in WAVEFORMS}
+                 for case in ('case_01', 'case_02')}
+        report['dataset']['source_hashes'] = {
+            case + '/' + WAVEFORMS[signal].replace('/', chr(92)): sha256(blob)
+            for case, waves in blobs.items() for signal, blob in waves.items()
+        }
+        # One file belongs to the current scan but was never bound to this saved analysis.
+        report['dataset']['source_hashes'].pop('case_01/maxwell_reports'+chr(92)+'SolidLoss.csv')
+        self.write_report(report)
+        self.compare.waveforms = Mock()
+        native = dict(time_ms=[0, 10], selected_window_ms=[0, 10], accepted=True,
+                      model_version='native_model', measurement_protocol='v8_2_cycle1')
+        self.compare.waveforms.original_sources.side_effect = lambda dataset, case: (native, blobs[case])
+        return report, native, blobs
+
+    def test_waveform_pair_binds_each_source_and_explains_missing_optional_files(self):
+        _, native, blobs = self.waveform_fixture()
+        native['drive_current_error'] = '原生三相电流与转矩的时间网格不同'
+        blobs['case_02'].pop('drive_current')
+        _, _, binding = self.compare.saved.read(RIGHT)
+        data = self.compare.waveform_pair(RIGHT, 'case_02', binding).read()
+        verify_package(data)
+        with ZipFile(io.BytesIO(data)) as bundle:
+            metadata = json.loads(bundle.read('index.json'))
+            self.assertTrue(metadata['shared_time_grid'])
+            self.assertEqual(metadata['new_native_solves'], 0)
+            self.assertEqual(metadata['source_scope'], '原报告范围')
+            self.assertEqual(metadata['roles']['ripple_reference'], metadata['roles']['torque_reference'])
+            for role in ('candidate', 'ripple_reference'):
+                case = metadata['roles'][role]
+                self.assertEqual(case['sample_count'], 2)
+                for signal, source in case['files'].items():
+                    self.assertEqual(bundle.read(source['package_path']), blobs[case['case']][signal])
+                    self.assertEqual(sha256(blobs[case['case']][signal]), source['sha256'])
+            self.assertIn('时间网格', metadata['roles']['candidate']['omitted']['drive_current'])
+            self.assertIn('未绑定', metadata['roles']['ripple_reference']['omitted']['solid_loss'])
+            self.assertEqual(len(bundle.namelist()), 11)
+        self.assertEqual(self.compare.waveforms.original_sources.call_count, 2)
+
+    def test_waveform_pair_rejects_modified_sources_or_incomplete_required_binding(self):
+        report, _, blobs = self.waveform_fixture()
+        _, _, binding = self.compare.saved.read(RIGHT)
+        with self.assertRaisesRegex(ValueError, '筛选来源已变化'):
+            self.compare.waveform_pair(RIGHT, 'case_02', 'bad')
+        blobs['case_02']['core_loss'] = b'changed CSV'
+        with self.assertRaisesRegex(ValueError, '源哈希不符'):
+            self.compare.waveform_pair(RIGHT, 'case_02', binding)
+        report['dataset']['source_hashes'].pop('case_01/maxwell_reports'+chr(92)+'CoreLoss.csv')
+        self.write_report(report)
+        _, _, binding = self.compare.saved.read(RIGHT)
+        with self.assertRaisesRegex(ValueError, '缺少已绑定'):
+            self.compare.waveform_pair(RIGHT, 'case_02', binding)
+
     def test_page_and_read_only_endpoints_use_an_exact_pair(self):
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'templates'))
         parent = Blueprint('workbench', __name__)
@@ -198,6 +255,19 @@ class MotorScreeningComparisonTests(unittest.TestCase):
         self.assertEqual(client.get(API+'.zip', query_string=query).status_code, 400)
         self.assertEqual(client.get(API, query_string={'left': LEFT, 'right': LEFT}).status_code, 400)
         self.assertEqual(client.get(API, query_string={'left': [LEFT, RIGHT], 'right': RIGHT}).status_code, 400)
+        self.waveform_fixture()
+        refresh = client.get('/motor-screening-comparison', query_string={'left': RIGHT})
+        self.assertIn('原波形 ZIP', refresh.get_data(as_text=True))
+        _, _, binding = self.compare.saved.read(RIGHT)
+        wave_url = f'/api/workbench/optimization/{RIGHT}/official-waveforms.zip'
+        wave_params = dict(case='case_02', source=binding)
+        response = client.get(wave_url, query_string=wave_params)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.cache_control.no_store)
+        self.assertTrue(verify_package(response.data)['integrity_verified'])
+        self.assertEqual(client.get(wave_url, query_string={'case': 'case_02'}).status_code, 400)
+        self.assertEqual(client.get(wave_url, query_string=dict(wave_params, case=['case_02', 'case_01'])).status_code, 400)
+        self.assertEqual(client.post(wave_url, json=wave_params).status_code, 405)
         self.assertEqual(client.post(API, json=query).status_code, 405)
 
 

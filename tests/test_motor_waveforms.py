@@ -116,6 +116,15 @@ class MotorWaveformTests(unittest.TestCase):
             self.assertNotIn('drive_currents.csv',bundle.namelist())
             self.assertNotIn(self.job+'/case_01/'+p.name,bundle.namelist())
 
+
+    def test_original_sources_detect_change_after_waveform_validation(self):
+        record, paths = self.manager._read(self.job, 'case_01')
+        source = paths['core_loss']
+        source.write_bytes(source.read_bytes() + b'\n')
+        with patch.object(self.manager, '_read', return_value=(record, paths)):
+            with self.assertRaisesRegex(ValueError, '读取期间改变.*core_loss'):
+                self.manager.original_sources(self.job, 'case_01')
+
     def test_raw_units_loss_start_row_and_metrics_unchanged(self):
         result,_=self.manager.compare(self.selection)
         r=result['records'][0]

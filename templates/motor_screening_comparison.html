@@ -48,9 +48,13 @@
         <span class="{{ 'pass' if gate.margin_pctpt >= 0 else 'fail' }}">{{ '%+.2f'|format(gate.margin_pctpt) }}</span>
     {% endif %}
 {% endmacro %}
-{% macro torque(screen, row) %}
+{% macro official_downloads(screen, row) %}
     {% if row.case in torque_cases.get(screen.id, ()) %}
     <br><a class="official-torque" href="{{ url_for('.official_torque', analysis_id=screen.id, case=row.case, source=screen.source_binding_sha256) }}">原转矩 ZIP</a>
+    {% endif %}
+    {% if row.case in waveform_cases.get(screen.id, ()) %}
+    <br><a class="official-waveforms" href="{{ url_for('.official_waveforms', analysis_id=screen.id, case=row.case, source=screen.source_binding_sha256) }}"
+           title="下载该候选及原基准的转矩、铁损、铜损和已绑定的其他波形">原波形 ZIP</a>
     {% endif %}
 {% endmacro %}
 <main>
@@ -90,8 +94,8 @@
                     {% for value in [pair.left.gates.ripple, pair.right.gates.ripple] %}
                     <td>{{ margin(value) }}{% if value.actual_pct is not none %}<br><span class="muted">实际降幅 {{ '%.2f'|format(value.actual_pct) }}%</span>{% endif %}</td>
                     {% endfor %}
-                    <td class="{{ 'pass' if pair.left.meets_limits else 'fail' }}">{{ '满足' if pair.left.meets_limits else '未满足' }}{{ torque(data.left, pair.left) }}</td>
-                    <td class="{{ 'pass' if pair.right.meets_limits else 'fail' }}">{{ '满足' if pair.right.meets_limits else '未满足' }}{{ torque(data.right, pair.right) }}</td></tr>
+                    <td class="{{ 'pass' if pair.left.meets_limits else 'fail' }}">{{ '满足' if pair.left.meets_limits else '未满足' }}{{ official_downloads(data.left, pair.left) }}</td>
+                    <td class="{{ 'pass' if pair.right.meets_limits else 'fail' }}">{{ '满足' if pair.right.meets_limits else '未满足' }}{{ official_downloads(data.right, pair.right) }}</td></tr>
                 {% endfor %}</tbody>
             </table>
         </div>
@@ -112,7 +116,7 @@
             <table>
             <thead><tr><th scope="col">材料 / 案例</th><th scope="col">脉动余量</th><th scope="col">铁损余量</th><th scope="col">转矩余量</th><th scope="col">原判定及原因</th></tr></thead>
             <tbody>{% for row in screen.rows %}
-            <tr><th scope="row">{{ row.material }}<br><code>{{ row.case }}</code>{% if row.is_reference %} · 基准{% endif %}{{ torque(screen, row) }}</th>
+            <tr><th scope="row">{{ row.material }}<br><code>{{ row.case }}</code>{% if row.is_reference %} · 基准{% endif %}{{ official_downloads(screen, row) }}</th>
             {% for key in gate_keys %}<td>{{ margin(row.gates[key]) }}</td>{% endfor %}
             <td><span class="{{ 'pass' if row.meets_limits else 'fail' }}">{{ '满足' if row.meets_limits else '未满足' }}</span>{% if row.reasons %}<br>{{ row.reasons|join('、') }}{% endif %}</td></tr>
             {% endfor %}</tbody>
