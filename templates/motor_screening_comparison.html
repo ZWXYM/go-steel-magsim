@@ -58,8 +58,8 @@
         <div class="fields">
         {% for id, title, selected in [('left', '筛选 A', left), ('right', '筛选 B', right)] %}
             <label for="{{ id }}">{{ title }}
-                <select id="{{ id }}" name="{{ id }}" required>
-                    <option value="">选择一份已保存筛选</option>
+                <select id="{{ id }}" name="{{ id }}"{% if id == 'left' %} required{% endif %}>
+                    <option value="">{{ '选择一份已保存筛选' if id == 'left' else '仅查看筛选 A' }}</option>
                     {% for screen in screens if screen.readable %}
                     <option value="{{ screen.id }}" {% if selected == screen.id %}selected{% endif %}>{{ screen.id }} · {{ screen.dataset }} · {{ screen.meets_limits_count }} 项满足</option>
                     {% endfor %}
@@ -99,10 +99,12 @@
         {% if data.ambiguous_materials %}<p class="muted">同名多案，需按原案例辨认。{{ data.ambiguous_materials|join('、') }}</p>{% endif %}
         <p><a class="download" href="{{ url_for('.download', left=data.left.id, right=data.right.id, source=data.source_pair_sha256) }}">下载原筛选与余量 CSV</a></p>
     </section>
-    {% for title, screen in [('筛选 A', data.left), ('筛选 B', data.right)] %}
+    {% endif %}
+    {% for title, screen in details %}
     <section>
         <h2>{{ title }} · {{ screen.feasible_count }} 项满足</h2>
         <p><a href="/motor-optimization?analysis={{ screen.id }}">{{ screen.id }}</a> · {{ screen.dataset }} · {{ screen.model_version }}</p>
+        <p>余量以百分点计。负值表示相应约束未达要求。</p>
         <p>{{ screen.measurement_protocol }} · 基准 {{ screen.reference_material }} · 转矩基准 {{ screen.torque_reference_material }}</p>
         <p>要求脉动至少降低 {{ screen.config.min_ripple_reduction_pct }}%，铁损最多增加 {{ screen.config.max_iron_loss_increase_pct }}%，转矩至少变化 {{ '%+g'|format(screen.config.min_torque_change_pct) }}%。</p>
         {% if screen.source_scope or screen.data_usage.note %}<p class="muted">{{ screen.source_scope }} {{ screen.data_usage.note }}</p>{% endif %}
@@ -118,7 +120,6 @@
         </div>
     </section>
     {% endfor %}
-    {% endif %}
 </main>
 </body>
 </html>

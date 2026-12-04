@@ -184,6 +184,15 @@ class MotorScreeningComparisonTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn('NS Candidate', page.get_data(as_text=True))
         self.assertIn('下载原筛选与余量 CSV', page.get_data(as_text=True))
+        single = client.get('/motor-screening-comparison', query_string={'left': RIGHT, 'right': ''})
+        self.assertEqual(single.status_code, 200)
+        markup = single.get_data(as_text=True)
+        self.assertIn('保存筛选 · 0 项满足', markup)
+        self.assertIn('case_02', markup)
+        self.assertNotIn('同牌号判定表', markup)
+        self.assertNotIn('ak_ref', markup)
+        self.assertEqual(client.get('/motor-screening-comparison',
+                                    query_string={'left': [RIGHT, LEFT]}).status_code, 400)
         data = client.get(API, query_string=query).json
         self.assertEqual(client.get(API+'.zip', query_string=dict(query, source=data['source_pair_sha256'])).status_code, 200)
         self.assertEqual(client.get(API+'.zip', query_string=query).status_code, 400)

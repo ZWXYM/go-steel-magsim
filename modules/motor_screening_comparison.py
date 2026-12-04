@@ -150,6 +150,11 @@ class MotorScreeningComparison:
         self.waveforms = waveforms
         self.author_catalog = optimization.root / 'motor/v8_1/manifest.json'
 
+    def screen(self, analysis_id):
+        report, originals, binding = self.saved.read(analysis_id)
+        aliases, _ = material_catalog(self.author_catalog)
+        return describe_screen(report, binding, aliases, 'left'), originals
+
     def compare(self, left_id, right_id):
         if left_id == right_id:
             raise ValueError('请选择两份不同的已保存筛选')
@@ -236,20 +241,30 @@ def create_screening_comparison_routes(manager):
 
     @bp.get('/motor-screening-comparison')
     def page():
-        data, error, torque_cases = None, None, {}
-        if 'left' in request.args and 'right' in request.args:
+        data, error, details, torque_cases = None, None, [], {}
+        left = request.args.getlist('left')
+        right = request.args.getlist('right')
+        if left or right:
             try:
-                data, sources = manager.compare(*selection())
-                for side, originals in sources.items():
-                    report = json.loads(originals['analysis.json'])
+                if len(left) != 1 or not left[0] or len(right) > 1:
+                    raise ValueError('请明确选择筛选 A，也可选择筛选 B 一起对照')
+                if right and right[0]:
+                    data, originals = manager.compare(left[0], right[0])
+                    details = [('筛选 A', data['left']), ('筛选 B', data['right'])]
+                else:
+                    single, source = manager.screen(left[0])
+                    originals = {'left': source}
+                    details = [('保存筛选', single)]
+                for source in originals.values():
+                    report = json.loads(source['analysis.json'])
                     available = saved_torque_sources(report)
                     references = {report['reference'], report['torque_reference']}
                     if manager.waveforms is not None and references <= available.keys():
-                        torque_cases[data[side]['id']] = available.keys() - references
+                        torque_cases[report['id']] = available.keys() - references
             except (ValueError, KeyError, OSError, TypeError) as failure:
                 error = str(failure)
         return render_template('motor_screening_comparison.html', screens=manager.saved.catalog(),
-                               data=data, error=error, gate_keys=GATE_KEYS, torque_cases=torque_cases,
+                               data=data, error=error, details=details, gate_keys=GATE_KEYS, torque_cases=torque_cases,
                                left=request.args.get('left'), right=request.args.get('right')), 400 if error else 200
 
     @bp.get('/api/workbench/optimization/screening-comparison')
