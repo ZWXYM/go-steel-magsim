@@ -6,6 +6,7 @@ import shutil
 import sys
 import time
 import uuid
+from importlib import import_module
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ from tools.motor_scan_worker import export_report
 def export_components(chain, source, folder, transport):
     if source.get('result_available') is not True or not source.get('catalog_loss'):
         raise ValueError('请选择已经完成且有官方损耗数据的执行记录')
-    folder = Path(folder)
+    folder = Path(folder).resolve()
     folder.mkdir(parents=True,exist_ok=False)
     original = chain.execution.path(source['id'])/'case/motor.aedt'
     expected = source['result']['solved_project_sha256']
@@ -37,6 +38,7 @@ def export_components(chain, source, folder, transport):
     write_json(folder/'source_execution.json',source)
     receipt = dict(version='native_motor_loss_components_export_v1',source_execution=source['id'],
                    source_solved_project_sha256=expected,new_native_solves=0,analyze_invoked=False,
+                   csv_export_completed=False,project_copy_saved=False,
                    budget=dict(native_sessions=1,new_field_solves=0,wall_seconds=240),
                    producer_hashes={name:sha((PROJECT/name).read_bytes()) for name in
                        ('tools/export_motor_loss_components.py','tools/calibrated_motor_analysis_worker.py',
@@ -61,9 +63,11 @@ def export_components(chain, source, folder, transport):
             raise TimeoutError('原生分项准备达到240秒预算，保留导出副本')
         output = folder/'Official Loss Components.csv'
         export_report(app,'WB_LossComponents',expressions,output)
-        app.save_project(str(project))
-        receipt.update(status='exported',csv_filename=output.name,csv_sha256=sha(output.read_bytes()),
-                       expressions=expressions,elapsed_s=time.monotonic()-started)
+        receipt.update(csv_export_completed=True,csv_filename=output.name,csv_sha256=sha(output.read_bytes()),
+                       expressions=expressions)
+        if app.save_project() is False:
+            raise RuntimeError('原生 CSV 已导出，AEDT 未确认保存副本')
+        receipt.update(status='exported',project_copy_saved=True,elapsed_s=time.monotonic()-started)
     except Exception as error:
         receipt.update(status='failed',error=str(error),elapsed_s=time.monotonic()-started)
         raise
@@ -113,6 +117,10 @@ def main():
         print(json.dumps(dict(execution=source['id'],status=source['status'],result_available=source['result_available'],
                               source_project_sha256=(source.get('result') or {}).get('solved_project_sha256'),new_native_solves=0),indent=2))
         return
+    try:
+        import_module('ansys.aedt.core')
+    except ModuleNotFoundError as error:
+        parser.error(f'请用已安装 PyAEDT 的 Python 执行原生导出（{error}）')
     output = args.output or args.storage/'loss_component_exports'/('losscomponents_'+uuid.uuid4().hex[:12])
     receipt = export_components(chain,source,output,args.transport)
     print(json.dumps(receipt,ensure_ascii=False,indent=2))
