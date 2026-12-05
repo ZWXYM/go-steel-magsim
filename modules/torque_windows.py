@@ -26,6 +26,16 @@ def json_bytes(data):return (json.dumps(data,ensure_ascii=False,indent=2,allow_n
 def finite(value):return isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value)
 
 
+def sample_window_indices(times, start, stop):
+    """Use the saved sample grid and the report timestamp tolerance."""
+    if start < times[0]-TIME_TOL_MS or stop > times[-1]+TIME_TOL_MS:
+        raise ValueError('所选区间超出已有原始波形')
+    indices = [i for i,time in enumerate(times) if start-TIME_TOL_MS <= time <= stop+TIME_TOL_MS]
+    if len(indices) < 2:
+        raise ValueError('所选区间至少需要两个已有采样点；不会插值补点')
+    return indices
+
+
 def window_statistics(times,torques,window,speed_rpm):
     if (not isinstance(times,list) or not isinstance(torques,list) or len(times)!=len(torques) or len(times)<2
             or not all(finite(value) for value in times+torques) or any(a>=b for a,b in zip(times,times[1:]))):
@@ -34,9 +44,7 @@ def window_statistics(times,torques,window,speed_rpm):
             or window[0]>=window[1] or not finite(speed_rpm) or speed_rpm<=0):
         raise ValueError('请选择递增的有效时间区间和已保存转速')
     lo,hi=map(float,window)
-    if lo<times[0]-TIME_TOL_MS or hi>times[-1]+TIME_TOL_MS:raise ValueError('所选区间超出已有原始波形')
-    indices=[i for i,time in enumerate(times) if lo-TIME_TOL_MS<=time<=hi+TIME_TOL_MS]
-    if len(indices)<2:raise ValueError('所选区间至少需要两个已有采样点；不会插值补点')
+    indices=sample_window_indices(times,lo,hi)
     selected_times = [times[i] for i in indices]
     values=[torques[i] for i in indices];mean=math.fsum(value/len(values) for value in values);minimum=min(values);maximum=max(values)
     duration = selected_times[-1] - selected_times[0]

@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,6 +114,32 @@ class MotorLossBasisTest(unittest.TestCase):
                 self.assertEqual(saved.read('original/volume_sine_loss.csv'),table)
                 self.assertEqual(saved.read('source/loss_basis.zip'),packages.read(basis['id'])[1])
                 self.assertEqual(len(saved.read('sine_frequency_holdout_points.csv').splitlines()),7)
+            def energy_window(location, query):
+                with client.get(location+'/window.zip?'+query) as downloaded:
+                    self.assertEqual(downloaded.status_code,200)
+                    self.assertIn('same_field_loss_window.zip',downloaded.headers['Content-Disposition'])
+                    with ZipFile(io.BytesIO(downloaded.data)) as window_zip:
+                        self.assertEqual(window_zip.read('source/same_field_loss_comparison.zip'),packages.read(artifact)[1])
+                        return json.loads(window_zip.read('window.json'))
+            early = energy_window(result.location,'start_ms=0&stop_ms=5')
+            late = energy_window(result.location,'start_ms=5&stop_ms=10')
+            whole = energy_window(result.location,'start_ms=0&stop_ms=10')
+            self.assertEqual(early['sampled_window_ms'],[0,5])
+            self.assertEqual(late['n_samples'],2)
+            self.assertEqual(early['native_energy_mJ'],32.5)
+            self.assertEqual(late['native_energy_mJ'],50.)
+            self.assertEqual(whole['native_energy_mJ'],82.5)
+            for a,b,total in zip(early['metrics'],late['metrics'],whole['metrics'],strict=True):
+                self.assertAlmostEqual(a['total_energy_mJ']+b['total_energy_mJ'],total['total_energy_mJ'],places=10)
+            result_page = client.get(result.location+'?start_ms=0&stop_ms=5')
+            self.assertEqual(result_page.status_code,200)
+            self.assertIn('下载区间时序、能量及原对照',result_page.get_data(as_text=True))
+            for query in ('start_ms=0','start_ms=1&stop_ms=4','start_ms=5&stop_ms=5','start_ms=nan&stop_ms=5',
+                          'start_ms=-10&stop_ms=5','start_ms=0&stop_ms=30'):
+                bad=client.get(result.location+'/window.zip?'+query)
+                self.assertEqual(bad.status_code,400)
+                self.assertNotIn('Content-Disposition',bad.headers)
+            self.assertEqual(len(packages.records()),2)
 
     def test_fabricated_total_or_component_split_cannot_pass_native_closure(self):
         with tempfile.TemporaryDirectory() as temporary:

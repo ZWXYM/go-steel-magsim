@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path, PureWindowsPath
 
 import numpy as np
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, redirect, render_template, request, send_file, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from modules.catalog_motor_loss import OBJECT_REPORT, SNAPSHOT, _read_report, object_expressions
@@ -17,6 +17,7 @@ from modules.motor_loss_scenarios import completed_loss_case
 from modules.reviewed_motor_loss import decode_snapshot
 from modules.sine_volume_loss_holdout import fit_sine_volume_holdout
 from modules.system_data import csv_bytes, json_bytes, sha256, workpack_bytes
+from modules.torque_windows import sample_window_indices
 
 
 VERSION = 'same_field_loss_basis_v1'
@@ -50,6 +51,51 @@ def rescale_basis(report, coefficients):
     return dict(insert_W=total.tolist(),fixed_W=fixed.tolist(),total_W=(total+fixed).tolist(),
                 insert_mean_W=time_mean(report['time_ms'],total),fixed_mean_W=time_mean(report['time_ms'],fixed),
                 total_mean_W=time_mean(report['time_ms'],total+fixed))
+
+
+def same_field_window(record, report, basis, start, stop):
+    try:
+        low, high = float(start), float(stop)
+    except (TypeError,ValueError) as error:
+        raise ValueError('请填写区间起点和终点（毫秒）') from error
+    if not all(math.isfinite(value) for value in (low,high)) or low >= high:
+        raise ValueError('请选择递增的有效时间区间')
+    times = basis['time_ms']
+    native = basis['native_total_W']
+    if (report['same_field_history'] is not True or basis['source_execution'] != report['source_execution']
+            or basis['version'] != VERSION
+            or basis['source_solved_project_sha256'] != report['source_solved_project_sha256']
+            or len(times) < 2 or len(times) != len(native)
+            or not all(math.isfinite(t) for t in times) or any(a >= b for a,b in zip(times,times[1:]))):
+        raise ValueError('保存场解的时序与同场对照不一致')
+    indices = sample_window_indices(times,low,high)
+    selected = [times[i] for i in indices]
+    time_steps = [b-a for a,b in zip(selected,selected[1:])]
+    duration = selected[-1]-selected[0]
+
+    def energy(power):
+        return math.fsum(dt*(a/2+b/2) for dt,a,b in zip(time_steps,power,power[1:]))
+    original = energy([native[i] for i in indices])
+    grouped = {row['model']:[] for row in report['metrics']}
+    for row in report['series']:
+        grouped[row['model']].append(row)
+    metrics, series = [], []
+    for name, rows in grouped.items():
+        if [row['time_ms'] for row in rows] != times:
+            raise ValueError('损耗方案的原始时刻不一致')
+        points = [rows[i] for i in indices]
+        insert, fixed, total = (energy([row[key] for row in points]) for key in ('insert_W','fixed_W','total_W'))
+        if not all(math.isfinite(value) for value in (insert,fixed,total,original)) or not math.isclose(
+                insert+fixed,total,rel_tol=1e-10,abs_tol=1e-10):
+            raise ValueError('同场区间铁损未闭合或数值超出有限范围')
+        metrics.append(dict(model=name,insert_energy_mJ=insert,fixed_energy_mJ=fixed,total_energy_mJ=total,
+                            total_time_mean_W=total/duration,delta_native_energy_mJ=total-original))
+        series.extend(points)
+    return dict(version='same_field_loss_window_v1',comparison=dict(id=record['id'],sha256=record['sha256']),
+                source_execution=report['source_execution'],source_solved_project_sha256=report['source_solved_project_sha256'],
+                basis=report['basis'],requested_window_ms=[low,high],sampled_window_ms=[selected[0],selected[-1]],
+                n_samples=len(indices),sample_indices=indices,native_energy_mJ=original,metrics=metrics,series=series,
+                units=dict(time='ms', power='W', energy='mJ'),same_field_history=True,new_native_solves=0)
 
 
 class MotorLossBasis:
@@ -215,6 +261,18 @@ class MotorLossBasis:
                                             '固定原生场历史，缩放已核验的电气钢损耗三分项。',source_filename=COMPARISON_FILENAME)
 
     def read_comparison(self, artifact):
+        record, report, _ = self._load_comparison(artifact)
+        return record, report
+
+    def window(self, artifact, start, stop):
+        record, report, blob = self._load_comparison(artifact)
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            basis_bytes = archive.read('source/loss_basis.zip')
+        with zipfile.ZipFile(io.BytesIO(basis_bytes)) as basis_archive:
+            basis = json.loads(basis_archive.read(REPORT))
+        return same_field_window(record,report,basis,start,stop),blob
+
+    def _load_comparison(self, artifact):
         record,blob = self.packages.read(artifact)
         if record.get('source_filename') != COMPARISON_FILENAME:
             raise ValueError('同场损耗对照包类型不符')
@@ -227,7 +285,7 @@ class MotorLossBasis:
                 original = archive.read('original/volume_sine_loss.csv')
                 if sha256(original) != study['table']['sha256'] or len(original) != study['table']['bytes']:
                     raise ValueError('正弦损耗原表来源绑定不符')
-        return record,report
+        return record,report,blob
 
 
 def create_motor_loss_basis_routes(service):
@@ -301,6 +359,26 @@ def create_motor_loss_basis_routes(service):
             record,report = service.read_comparison(artifact)
         except (ValueError,OSError,KeyError,TypeError):
             abort(404)
-        return render_template('motor_loss_basis.html',record=record,report=report,labels=LABELS)
+        values = request.args.to_dict()
+        window = None
+        if 'start_ms' in values or 'stop_ms' in values:
+            try:
+                window,_ = service.window(artifact,values.get('start_ms'),values.get('stop_ms'))
+            except (ValueError,OSError,KeyError,TypeError) as error:
+                return render_template('motor_loss_basis.html',record=record,report=report,labels=LABELS,
+                                       window_form=values,window_error=str(error)),400
+        return render_template('motor_loss_basis.html',record=record,report=report,labels=LABELS,
+                               window_form=values,window_result=window)
+
+    @bp.get('/same-field-loss/<artifact>/window.zip')
+    def window_download(artifact):
+        try:
+            window, blob = service.window(artifact,request.args.get('start_ms'),request.args.get('stop_ms'))
+        except (ValueError,OSError,KeyError,TypeError) as error:
+            abort(400,description=str(error))
+        files = {'source/same_field_loss_comparison.zip':blob,'window.json':json_bytes(window),
+                 'window_energy.csv':csv_bytes(window['metrics']),'window_series.csv':csv_bytes(window['series'])}
+        return send_file(io.BytesIO(workpack_bytes(files)),mimetype='application/zip',as_attachment=True,
+                         download_name='same_field_loss_window.zip', max_age=0)
 
     return bp

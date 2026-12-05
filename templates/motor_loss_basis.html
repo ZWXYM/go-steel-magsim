@@ -12,6 +12,27 @@
   <div class="table-wrap"><table><thead><tr><th>系数方案</th><th>48插片均值（W）</th><th>定转子均值（W）</th><th>总铁损均值（W）</th><th>相对源系数的差（W）</th></tr></thead><tbody>{% for row in report.metrics %}<tr><th scope="row">{{ report.models[row.model].get('label', labels.get(row.model,row.model)) }}</th><td>{{ number(row.insert_mean_W) }}</td><td>{{ number(row.fixed_mean_W) }}</td><td>{{ number(row.total_mean_W) }}</td><td>{{ number(row.delta_total_from_solved_W) }}</td></tr>{% endfor %}</tbody></table></div>
   <p class="muted">比较采用 Electrical Steel、Y=2、Kdc=0 和损耗对场影响关闭的原生设置。分项来自同一份官方时间序列，原系数已与原生 CoreLoss 逐点闭合。磁场与转矩沿用源求解，首周期结果仍按其原工况解释。</p>
   <details><summary>体积系数及来源</summary><div class="table-wrap"><table><thead><tr><th>方案</th><th>Kh</th><th>Kc</th><th>Ke</th></tr></thead><tbody>{% for name,model in report.models.items() %}<tr><th>{{ model.get('label', labels.get(name,name)) }}</th><td>{{ number(model.coefficients.Kh) }}</td><td>{{ number(model.coefficients.Kc) }}</td><td>{{ number(model.coefficients.Ke) }}</td></tr>{% endfor %}</tbody></table></div>{% if report.volume_sine_holdout is not defined %}<p>质量系数转换使用源材料保存的密度。原模型和频率资料随原生分项包保存。</p>{% endif %}</details>
+  <h3>区间铁损积分</h3>
+  <form method="get" action="{{ url_for('.result',artifact=record.id) }}">
+    <div class="grid">
+      <label>起点（ms）<input name="start_ms" type="number" step="any" value="{{ window_form.get('start_ms',report.time_window_ms[0]) }}" required></label>
+      <label>终点（ms）<input name="stop_ms" type="number" step="any" value="{{ window_form.get('stop_ms',report.time_window_ms[1]) }}" required></label>
+    </div>
+    <button>计算区间铁损</button>
+  </form>
+  {% if window_error %}<p class="error" role="alert">{{ window_error }}</p>{% endif %}
+  {% if window_result %}
+  <p>请求 {{ number(window_result.requested_window_ms[0]) }}–{{ number(window_result.requested_window_ms[1]) }} ms，
+    实际原始时刻 {{ number(window_result.sampled_window_ms[0]) }}–{{ number(window_result.sampled_window_ms[1]) }} ms，
+    共 {{ window_result.n_samples }} 点。原生总铁损积分 {{ number(window_result.native_energy_mJ) }} mJ。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="区间铁损积分">
+    <table><thead><tr><th>系数方案</th><th>插片（mJ）</th><th>定转子（mJ）</th><th>总铁损（mJ）</th><th>总铁损均值（W）</th><th>较原生增加（mJ）</th></tr></thead>
+    <tbody>{% for row in window_result.metrics %}<tr><th scope="row">{{ report.models[row.model].get('label',labels.get(row.model,row.model)) }}</th>
+      <td>{{ number(row.insert_energy_mJ) }}</td><td>{{ number(row.fixed_energy_mJ) }}</td><td>{{ number(row.total_energy_mJ) }}</td>
+      <td>{{ number(row.total_time_mean_W) }}</td><td>{{ number(row.delta_native_energy_mJ) }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <a class="button" href="{{ url_for('.window_download',artifact=record.id,start_ms=window_result.requested_window_ms[0],stop_ms=window_result.requested_window_ms[1]) }}">下载区间时序、能量及原对照</a>
+  {% endif %}
   {% if report.volume_sine_holdout is defined %}
   {% set study = report.volume_sine_holdout %}
   <h3>两频正弦实测留出</h3>
