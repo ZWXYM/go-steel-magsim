@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>牌号铁损区间对照</title><link rel="stylesheet" href="/static/css/material_measurement.css"></head>
+<body>
+<header><h1>牌号铁损区间对照</h1><nav aria-label="系统导航"><a href="/system">系统首页</a><a href="/same-field-loss/{{ artifact }}">返回同场对照</a><a href="/calibrated-motor/torque-windows">查看批量区间</a></nav></header>
+<main>
+<section>
+  <h2>{{ comparison.grade }} · {{ comparison.source_execution }}</h2>
+  <form method="get">
+    <label>已保存批次<select name="batch" required>
+      <option value="">选择含此场解的批次</option>
+      {% for option in batches %}<option value="{{ option.id }}"{% if option.id == batch_id %} selected{% endif %}>{{ option.id }} · {{ option.created_utc }}</option>{% endfor %}
+    </select></label>
+    <button>读取批次</button>
+  </form>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if choices %}
+  <form method="get">
+    <input type="hidden" name="batch" value="{{ batch_id }}">
+    <div class="grid">
+      <label>对照算例<select name="item" required>
+        <option value="">选择另一牌号</option>
+        {% for option in choices %}<option value="{{ option.id }}"{% if option.id == item %} selected{% endif %}>{{ option.source.material_name }} · {{ option.execution_id }}</option>{% endfor %}
+      </select></label>
+      <label>起点（ms）<input name="start_ms" type="number" step="any" value="{{ start }}" required></label>
+      <label>终点（ms）<input name="stop_ms" type="number" step="any" value="{{ stop }}" required></label>
+    </div>
+    <button>计算牌号铁损差</button>
+  </form>
+  {% endif %}
+</section>
+{% if result %}
+<section>
+  <h2>{{ result.peer_grade }} 减 {{ result.source_grade }}</h2>
+  <p>实际 {{ result.sampled_window_ms[0] }}–{{ result.sampled_window_ms[1] }} ms，共 {{ result.original_samples }} 点，{{ result.speed_rpm }} r/min、{{ result.frequency_Hz }} Hz。{{ result.peer_grade }} 沿用本身的场解与目录系数。{{ result.source_grade }} 用本身的保存场比较系数。</p>
+  <p>原转矩数值判据。{{ result.source_grade }} {{ '通过' if result.source_torque_numerical_acceptance else '未通过' }}，{{ result.peer_grade }} {{ '通过' if result.peer_torque_numerical_acceptance else '未通过' }}。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="牌号能量差">
+    <table><thead><tr><th>{{ result.source_grade }} 系数方案</th><th>{{ result.source_grade }}（mJ）</th><th>{{ result.peer_grade }}（mJ）</th><th>总差（mJ）</th><th>插片差（mJ）</th><th>定转子差（mJ）</th></tr></thead>
+      <tbody>{% for row in result.metrics %}<tr><th scope="row">{{ row.label }}</th>
+        <td>{{ '%.8g' | format(row.basis_total_mJ) }}</td><td>{{ '%.8g' | format(row.peer_total_mJ) }}</td>
+        <td>{{ '%+.8g' | format(row.peer_minus_basis_mJ) }}</td><td>{{ '%+.8g' | format(row.peer_minus_basis_insert_mJ) }}</td>
+        <td>{{ '%+.8g' | format(row.peer_minus_basis_fixed_mJ) }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <a class="button" href="{{ url_for('.page',artifact=artifact,batch=batch_id,item=item,start_ms=start,stop_ms=stop,download='zip') }}">下载差值、官方原表及同场对照</a>
+</section>
+{% endif %}
+</main>
+</body></html>

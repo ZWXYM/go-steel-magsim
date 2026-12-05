@@ -166,7 +166,7 @@ class TorqueWindows:
         if artifact is not None:data['focused_batch']=artifact
         return data
 
-    def _snapshot(self,artifact,data):
+    def snapshot(self,artifact,data):
         if not isinstance(artifact,str) or not BATCH_ID.fullmatch(artifact):raise ValueError('无效校准材料批量')
         if not isinstance(data,dict) or set(data)-{'items','window_ms'}:raise ValueError('请明确选择批量项和时间区间')
         selected=data.get('items')
@@ -215,11 +215,11 @@ class TorqueWindows:
             scope='Descriptive windows of original official torque and available catalog loss samples; original metrics/acceptance retained; derived power is not rated shaft power')
         return result,raw_sources
 
-    def analyze(self,artifact,data):return self._snapshot(artifact,data)[0]
+    def analyze(self,artifact,data):return self.snapshot(artifact,data)[0]
 
     def export(self,artifact,data):
         if not isinstance(data,dict) or set(data)-{'items','window_ms','snapshot_sha256'} or not re.fullmatch(r'[0-9a-f]{64}',str(data.get('snapshot_sha256',''))):raise ValueError('请先统计并按该结果快照下载')
-        payload,raw_sources=self._snapshot(artifact,{key:value for key,value in data.items() if key!='snapshot_sha256'})
+        payload,raw_sources=self.snapshot(artifact,{key:value for key,value in data.items() if key!='snapshot_sha256'})
         if payload['snapshot_sha256']!=data['snapshot_sha256']:raise ValueError('选择、时间区间或来源已改变，请重新统计后下载')
         summary=io.StringIO(newline='');writer=csv.writer(summary)
         integrated_keys = ['time_weighted_mean_torque_Nm', 'time_weighted_electromagnetic_mechanical_power_W']

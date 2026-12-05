@@ -48,6 +48,7 @@ from modules.frequency_loss_validation import FrequencyLossValidation, create_fr
 from modules.loss_model_review import LossModelReview, create_loss_model_review_routes
 from modules.motor_loss_scenarios import MotorLossScenarios, create_motor_loss_scenario_routes
 from modules.motor_loss_basis import MotorLossBasis, create_motor_loss_basis_routes
+from modules.same_field_grade_pair import create_grade_pair_routes
 from modules.motor_constraint_studies import MotorConstraintStudies,create_constraint_study_routes
 from modules.motor_screening_comparison import MotorScreeningComparison, create_screening_comparison_routes
 from modules.calibration_regularized import default_eligible
@@ -84,7 +85,8 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     native_runs=NativeMaterialRuns(calibration,motor,native_pairs,storage/'native_material_runs')
     identity=runtime_identity(project,root,storage)
     bp=Blueprint('workbench',__name__)
-    bp.register_blueprint(create_torque_window_routes(TorqueWindows(material_batches)))
+    torque_windows=TorqueWindows(material_batches)
+    bp.register_blueprint(create_torque_window_routes(torque_windows))
     from modules.motor_workbench import license_status
     bp.register_blueprint(create_system_report_routes(SystemReport(storage,lambda:runtime_view(identity),license_status,script_history)))
     data_builder=SystemDataBuilder(storage,calibration,optimization,materials,material_batches,plans)
@@ -96,7 +98,9 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     bp.register_blueprint(create_frequency_loss_routes(FrequencyLossValidation(data_manager.packages)))
     bp.register_blueprint(create_loss_model_review_routes(LossModelReview(data_manager.packages, loss_reference, bh_analysis)))
     bp.register_blueprint(create_motor_loss_scenario_routes(MotorLossScenarios(bh_execution, data_manager.packages)))
-    bp.register_blueprint(create_motor_loss_basis_routes(MotorLossBasis(bh_execution, data_manager.packages)))
+    loss_basis=MotorLossBasis(bh_execution,data_manager.packages)
+    bp.register_blueprint(create_motor_loss_basis_routes(loss_basis))
+    bp.register_blueprint(create_grade_pair_routes(loss_basis,torque_windows))
     studies=MotorConstraintStudies(optimization,storage/'optimization_sensitivity')
     bp.register_blueprint(create_constraint_study_routes(studies))
     bp.register_blueprint(create_screening_comparison_routes(MotorScreeningComparison(optimization, waveforms)))
