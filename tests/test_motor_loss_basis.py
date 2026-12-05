@@ -3,7 +3,8 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 from flask import Flask
 
@@ -66,6 +67,52 @@ class MotorLossBasisTest(unittest.TestCase):
             self.assertEqual(redirected.location,response.location)
             with patch.object(service.execution,'get',side_effect=ValueError('original file unavailable')):
                 self.assertEqual(service.read_basis(basis)[1]['source_execution'],source['id'])
+
+    def test_uploaded_sine_table_runs_two_folds_from_a_saved_basis_and_retains_exact_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, raw = self.fixture(root)
+            packages = WorkpackStore(root/'packages')
+            service = MotorLossBasis(Mock(),packages)
+            service.execution.get.return_value = source
+            service.execution.path.return_value = root/source['id']
+            with patch.object(service,'_models',return_value={'solved':{'coefficients':source['catalog_loss']['coefficients']}}):
+                basis = service.save_basis(source['id'],'official.csv',raw)
+            service.execution.get.side_effect = ValueError('original case offline')
+            app = Flask(__name__,template_folder=str(Path(__file__).resolve().parents[1]/'templates'))
+            app.register_blueprint(create_motor_loss_basis_routes(service))
+            client = app.test_client()
+            route = '/motor-loss-basis/'+basis['id']+'/sine-holdout'
+            table = (b'frequency_Hz,peak_B_T,energy_J_m3_per_cycle\n'
+                     b'80,.35,12\n80,.8,35\n80,1.4,93\n120,.35,15\n120,.8,43\n120,1.4,111\n')
+            def payload(grade):
+                return dict(published_grade=grade,source_reference='Sine table specimen A',direction='',specimen='',
+                            sine_table=(io.BytesIO(table),'measured.csv'))
+            wrong = client.post(route,data=payload('DifferentGrade'))
+            self.assertEqual(wrong.status_code,400)
+            self.assertIn('牌号须与保存场解牌号一致',wrong.get_data(as_text=True))
+            self.assertEqual(len(packages.records()),1)
+            result = client.post(route,data=payload('B30P105'))
+            self.assertEqual(result.status_code,303)
+            self.assertEqual(client.post(route,data=payload('B30P105')).location,result.location)
+            loaded = client.get(result.location)
+            self.assertEqual(loaded.status_code,200)
+            text = loaded.get_data(as_text=True)
+            self.assertIn('两频正弦实测留出',text)
+            self.assertIn('80 Hz 选参',text)
+            artifact = result.location.rsplit('/',1)[-1]
+            _, comparison = service.read_comparison(artifact)
+            study = comparison['volume_sine_holdout']
+            self.assertEqual(study['table']['sha256'],sha256(table))
+            self.assertIsNone(study['declared_source']['direction'])
+            self.assertIsNone(study['declared_source']['specimen'])
+            self.assertEqual(study['fixed_Kc'],source['catalog_loss']['coefficients']['Kc'])
+            self.assertEqual(len(comparison['series']),9)
+            self.assertEqual(comparison['new_native_solves'],0)
+            with ZipFile(io.BytesIO(packages.read(artifact)[1])) as saved:
+                self.assertEqual(saved.read('original/volume_sine_loss.csv'),table)
+                self.assertEqual(saved.read('source/loss_basis.zip'),packages.read(basis['id'])[1])
+                self.assertEqual(len(saved.read('sine_frequency_holdout_points.csv').splitlines()),7)
 
     def test_fabricated_total_or_component_split_cannot_pass_native_closure(self):
         with tempfile.TemporaryDirectory() as temporary:

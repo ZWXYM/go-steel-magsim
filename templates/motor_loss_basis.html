@@ -9,9 +9,23 @@
 <section>
   <h2>{{ report.grade }} · {{ report.source_execution }}</h2>
   <p>沿用 {{ report.time_window_ms[0] }}–{{ report.time_window_ms[1] }} ms 的同一份原生场历史和定转子损耗，按保存的电气钢三分项缩放插片 Kh、Kc、Ke。源场解平均转矩 {{ number(report.source_mean_torque_Nm) }} N·m。</p>
-  <div class="table-wrap"><table><thead><tr><th>系数方案</th><th>48插片均值（W）</th><th>定转子均值（W）</th><th>总铁损均值（W）</th><th>相对源系数的差（W）</th></tr></thead><tbody>{% for row in report.metrics %}<tr><th scope="row">{{ labels[row.model] }}</th><td>{{ number(row.insert_mean_W) }}</td><td>{{ number(row.fixed_mean_W) }}</td><td>{{ number(row.total_mean_W) }}</td><td>{{ number(row.delta_total_from_solved_W) }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-wrap"><table><thead><tr><th>系数方案</th><th>48插片均值（W）</th><th>定转子均值（W）</th><th>总铁损均值（W）</th><th>相对源系数的差（W）</th></tr></thead><tbody>{% for row in report.metrics %}<tr><th scope="row">{{ report.models[row.model].get('label', labels.get(row.model,row.model)) }}</th><td>{{ number(row.insert_mean_W) }}</td><td>{{ number(row.fixed_mean_W) }}</td><td>{{ number(row.total_mean_W) }}</td><td>{{ number(row.delta_total_from_solved_W) }}</td></tr>{% endfor %}</tbody></table></div>
   <p class="muted">比较采用 Electrical Steel、Y=2、Kdc=0 和损耗对场影响关闭的原生设置。分项来自同一份官方时间序列，原系数已与原生 CoreLoss 逐点闭合。磁场与转矩沿用源求解，首周期结果仍按其原工况解释。</p>
-  <details><summary>体积系数及来源</summary><div class="table-wrap"><table><thead><tr><th>方案</th><th>Kh</th><th>Kc</th><th>Ke</th></tr></thead><tbody>{% for name,model in report.models.items() %}<tr><th>{{ labels[name] }}</th><td>{{ number(model.coefficients.Kh) }}</td><td>{{ number(model.coefficients.Kc) }}</td><td>{{ number(model.coefficients.Ke) }}</td></tr>{% endfor %}</tbody></table></div><p>质量系数转换使用源材料保存的密度。原模型和频率资料随原生分项包保存。</p></details>
+  <details><summary>体积系数及来源</summary><div class="table-wrap"><table><thead><tr><th>方案</th><th>Kh</th><th>Kc</th><th>Ke</th></tr></thead><tbody>{% for name,model in report.models.items() %}<tr><th>{{ model.get('label', labels.get(name,name)) }}</th><td>{{ number(model.coefficients.Kh) }}</td><td>{{ number(model.coefficients.Kc) }}</td><td>{{ number(model.coefficients.Ke) }}</td></tr>{% endfor %}</tbody></table></div>{% if report.volume_sine_holdout is not defined %}<p>质量系数转换使用源材料保存的密度。原模型和频率资料随原生分项包保存。</p>{% endif %}</details>
+  {% if report.volume_sine_holdout is defined %}
+  {% set study = report.volume_sine_holdout %}
+  <h3>两频正弦实测留出</h3>
+  <p>{{ study.declared_source.reference }}。填报方向 {{ study.declared_source.direction or '原表未注明' }}，卷号 {{ study.declared_source.specimen or '原表未注明' }}。{{ study.total_input_rows }} 个实测值，磁密峰值 {{ number(study.measured_peak_range_T[0]) }}–{{ number(study.measured_peak_range_T[1]) }} T。</p>
+  <div class="table-wrap"><table><thead><tr><th>选参频率（Hz）</th><th>留出频率（Hz）</th><th>留出点数</th><th>原系数留出 MAPE（%）</th><th>试算系数留出 MAPE（%）</th></tr></thead>
+    <tbody>{% for fold in study.folds %}<tr><th scope="row">{{ number(fold.training_frequency_Hz) }}</th><td>{{ number(fold.holdout_frequency_Hz) }}</td><td>{{ fold.holdout_rows | length }}</td><td>{{ number(fold.original_MAPE_pct) }}</td><td>{{ number(fold.fitted_MAPE_pct) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <details><summary>查看留出点与有符号误差</summary>
+    <div class="table-wrap"><table><thead><tr><th>CSV 行</th><th>留出频率（Hz）</th><th>磁密峰值（T）</th><th>实测能量（J/m³/周期）</th><th>原系数误差（%）</th><th>试算误差（%）</th></tr></thead>
+      <tbody>{% for row in study.points %}<tr><th scope="row">{{ row.csv_row }}</th><td>{{ number(row.holdout_frequency_Hz) }}</td><td>{{ number(row.peak_B_T) }}</td><td>{{ number(row.observed_J_m3_per_cycle) }}</td><td>{{ number(row.original_signed_error_pct) }}</td><td>{{ number(row.fitted_signed_error_pct) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  <p class="muted">在各自选参频率保持原生 Kc，以平方相对误差拟合非负 Kh、Ke。留出频率来自同一提交表。体积能量直接计算，单位为每周期 J/m³。试算系数作用于当前保存场的损耗分项。</p>
+  {% endif %}
   <div class="actions"><a class="button" href="/api/workbench/system-data/packages/{{ record.id }}/download">下载分项原表、同场差值和来源</a><a href="/motor-loss-basis/{{ report.basis.id }}">重开原生分项与系数选择</a></div>
 </section>
 {% elif basis is defined %}
@@ -23,6 +37,21 @@
     <button>计算同场系数差值</button>
   </form>
   <p class="muted">原生分项按各项新旧系数比值缩放，场历史与定转子损耗共用。源系数为零的项只能保留为零。该核对适用于同一 B–H 场解上的损耗系数方案。</p>
+  {% set values = sine_form | default({}) %}
+  <details{% if sine_error %} open{% endif %}><summary>用两频正弦实测表试算</summary>
+    <p id="sine-csv-help">上传 UTF-8 CSV，列为 <code>frequency_Hz</code>、<code>peak_B_T</code>、<code>energy_J_m3_per_cycle</code>。两频各用相同的至少两个磁密峰值。能量使用每周期 J/m³，取同一试样系列的正弦测量。</p>
+    {% if sine_error %}<p class="error" role="alert">{{ sine_error }}</p>{% endif %}
+    <form method="post" action="{{ url_for('.sine_holdout',artifact=record.id) }}" enctype="multipart/form-data">
+      <div class="grid">
+        <label>实测能量 CSV<input name="sine_table" type="file" accept=".csv,text/csv" aria-describedby="sine-csv-help" required></label>
+        <label>原表牌号<input name="published_grade" value="{{ values.get('published_grade','') }}" placeholder="{{ basis.grade }}" maxlength="40" required></label>
+        <label>原表出处<input name="source_reference" value="{{ values.get('source_reference','') }}" placeholder="DOI、图表或实验记录号" maxlength="240" required></label>
+        <label>原表方向<select name="direction">{% for value,label in [('','原表未注明'),('RD','RD 轧向'),('TD','TD 横向')] %}<option value="{{ value }}"{% if values.get('direction','') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>试样卷号（可空）<input name="specimen" value="{{ values.get('specimen','') }}" maxlength="120"></label>
+      </div>
+      <button>留出复核并计算同场差值</button>
+    </form>
+  </details>
   <div class="actions"><a href="/api/workbench/system-data/packages/{{ record.id }}/download">下载官方分项及来源</a><a href="/motor-loss-basis">选择其他场解</a></div>
 </section>
 {% else %}

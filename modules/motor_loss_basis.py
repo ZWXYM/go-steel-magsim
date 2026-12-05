@@ -15,6 +15,7 @@ from modules.external_bh_validation import MAX_CURVE_BYTES
 from modules.material_loss_reference import MaterialLossReference
 from modules.motor_loss_scenarios import completed_loss_case
 from modules.reviewed_motor_loss import decode_snapshot
+from modules.sine_volume_loss_holdout import fit_sine_volume_holdout
 from modules.system_data import csv_bytes, json_bytes, sha256, workpack_bytes
 
 
@@ -159,10 +160,40 @@ class MotorLossBasis:
         basis,report = self.read_basis(artifact)
         if not selected or len(selected) != len(set(selected)) or not set(selected) <= set(report['models']):
             raise ValueError('请选择已保存且不同的系数模型')
+        models = {name:report['models'][name] for name in selected}
+        return self._save_comparison(basis,report,models)
+
+    def compare_sine_table(self, artifact, filename, blob, form):
+        basis,report = self.read_basis(artifact)
+        if not blob or len(blob) > MAX_CURVE_BYTES:
+            raise ValueError('请选择最多 2 MiB 的正弦实测能量 CSV')
+        grade = (form.get('published_grade') or '').strip()
+        if grade.casefold() != report['grade'].casefold():
+            raise ValueError('实测表牌号须与保存场解牌号一致')
+        reference = (form.get('source_reference') or '').strip()
+        direction = (form.get('direction') or '').strip()
+        specimen = (form.get('specimen') or '').strip()
+        if not 0 < len(reference) <= 240 or len(specimen) > 120:
+            raise ValueError('请填写原表出处（最多 240 字），卷号可留空（最多 120 字）')
+        if direction not in ('','RD','TD'):
+            raise ValueError('试样方向请选择 RD、TD 或原表未注明')
+        study = fit_sine_volume_holdout(blob,report['source_coefficients'])
+        study.update(declared_source=dict(grade=grade,reference=reference,direction=direction or None,
+                                          specimen=specimen or None),
+                     table=dict(filename=PureWindowsPath(filename).name,sha256=sha256(blob),bytes=len(blob)))
+        models = {'solved':report['models']['solved']}
+        for fold in study['folds']:
+            models[fold['model']] = dict(
+                label=f"{fold['training_frequency_Hz']:g} Hz 选参",
+                coefficients=fold['coefficients'],source_kind='declared_sine_volume_frequency_holdout',
+                training_frequency_Hz=fold['training_frequency_Hz'],holdout_frequency_Hz=fold['holdout_frequency_Hz'],
+            )
+        return self._save_comparison(basis,report,models,(study,blob))
+
+    def _save_comparison(self, basis, report, models, volume_table=None):
         rows,series = [],[]
         original = rescale_basis(report,report['source_coefficients'])
-        for name in selected:
-            law = report['models'][name]
+        for name,law in models.items():
             values = rescale_basis(report,law['coefficients'])
             rows.append(dict(model=name,insert_mean_W=values['insert_mean_W'],fixed_mean_W=values['fixed_mean_W'],
                              total_mean_W=values['total_mean_W'],delta_total_from_solved_W=values['total_mean_W']-original['total_mean_W']))
@@ -171,10 +202,15 @@ class MotorLossBasis:
         result = dict(version=COMPARISON_VERSION,basis=dict(id=basis['id'],sha256=basis['sha256']),grade=report['grade'],
                       source_execution=report['source_execution'],source_solved_project_sha256=report['source_solved_project_sha256'],
                       source_mean_torque_Nm=report['source_mean_torque_Nm'],source_torque_numerical_acceptance=report['source_torque_numerical_acceptance'],
-                      time_window_ms=[report['time_ms'][0],report['time_ms'][-1]],models={name:report['models'][name] for name in selected},
+                      time_window_ms=[report['time_ms'][0],report['time_ms'][-1]],models=models,
                       metrics=rows,series=series,same_field_history=True,new_native_solves=0)
-        files = {'source/loss_basis.zip':self.packages.read(artifact)[1],'same_field_loss.json':json_bytes(result),
-                 'same_field_metrics.csv':csv_bytes(rows),'same_field_series.csv':csv_bytes(series)}
+        extra_files = {}
+        if volume_table is not None:
+            study, blob = volume_table
+            result['volume_sine_holdout'] = study
+            extra_files = {'original/volume_sine_loss.csv':blob,'sine_frequency_holdout_points.csv':csv_bytes(study['points'])}
+        files = {'source/loss_basis.zip':self.packages.read(basis['id'])[1],'same_field_loss.json':json_bytes(result),
+                 'same_field_metrics.csv':csv_bytes(rows),'same_field_series.csv':csv_bytes(series),**extra_files}
         return self.packages.register_bytes(workpack_bytes(files),report['grade']+' 同场损耗系数对照',
                                             '固定原生场历史，缩放已核验的电气钢损耗三分项。',source_filename=COMPARISON_FILENAME)
 
@@ -186,6 +222,11 @@ class MotorLossBasis:
             report = json.loads(archive.read('same_field_loss.json'))
             if report['version'] != COMPARISON_VERSION or sha256(archive.read('source/loss_basis.zip')) != report['basis']['sha256']:
                 raise ValueError('同场损耗对照来源绑定不符')
+            if 'volume_sine_holdout' in report:
+                study = report['volume_sine_holdout']
+                original = archive.read('original/volume_sine_loss.csv')
+                if sha256(original) != study['table']['sha256'] or len(original) != study['table']['bytes']:
+                    raise ValueError('正弦损耗原表来源绑定不符')
         return record,report
 
 
@@ -231,6 +272,28 @@ def create_motor_loss_basis_routes(service):
         except (ValueError,OSError,KeyError,TypeError) as error:
             return render_template('motor_loss_basis.html',cases=service.cases(),bases=service.available(),labels=LABELS,error=str(error)),400
         return redirect(url_for('.result',artifact=record['id']),code=303)
+
+    @bp.post('/motor-loss-basis/<artifact>/sine-holdout')
+    def sine_holdout(artifact):
+        try:
+            record,report = service.read_basis(artifact)
+        except (ValueError,OSError,KeyError,TypeError):
+            abort(404)
+        request.max_content_length = MAX_CURVE_BYTES+64*1024
+        form = {}
+        try:
+            form = request.form.to_dict()
+            upload = request.files.get('sine_table')
+            if upload is None or not upload.filename:
+                raise ValueError('请选择正弦实测能量 CSV')
+            comparison = service.compare_sine_table(artifact,upload.filename,upload.stream.read(MAX_CURVE_BYTES+1),form)
+        except RequestEntityTooLarge:
+            return render_template('motor_loss_basis.html',record=record,basis=report,labels=LABELS,
+                                   sine_form=form,sine_error='实测能量 CSV 最多 2 MiB'),413
+        except (ValueError,OSError,KeyError,TypeError) as error:
+            return render_template('motor_loss_basis.html',record=record,basis=report,labels=LABELS,
+                                   sine_form=form,sine_error=str(error)),400
+        return redirect(url_for('.result',artifact=comparison['id']),code=303)
 
     @bp.get('/same-field-loss/<artifact>')
     def result(artifact):
