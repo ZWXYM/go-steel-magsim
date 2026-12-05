@@ -141,6 +141,7 @@ class TorqueWindowTests(unittest.TestCase):
                 for key in ('time_weighted_mean_torque_Nm', 'time_weighted_electromagnetic_mechanical_power_W'):
                     self.assertEqual(float(csv_row[key]), row['window_statistics'][key])
             self.assertNotIn('catalog_loss_window.csv',archive.namelist())
+            self.assertNotIn('catalog_object_loss_window.csv',archive.namelist())
 
     def test_catalog_window_uses_same_original_samples_and_exports_exact_reports(self):
         artifact=self.attach_catalog_loss()
@@ -161,6 +162,12 @@ class TorqueWindowTests(unittest.TestCase):
         self.assertAlmostEqual(loss['core_loss_breakdown']['insert_mean_W'],expected_mean*.2)
         self.assertAlmostEqual(loss['core_loss_breakdown']['stator_mean_W'],expected_mean*.5)
         self.assertAlmostEqual(loss['core_loss_breakdown']['rotor_mean_W'],expected_mean*.3)
+        by_object={row['object_name']:row for row in loss['core_loss_by_object']}
+        self.assertEqual(len(by_object),50)
+        self.assertEqual(sum(row['group']=='insert' for row in by_object.values()),48)
+        self.assertAlmostEqual(by_object['Insert_0']['integrated_energy_mJ'],expected_mean*.2/48*4.6)
+        self.assertAlmostEqual(by_object['Stator']['integrated_energy_mJ'],expected_mean*.5*4.6)
+        self.assertAlmostEqual(sum(row['integrated_energy_mJ'] for row in by_object.values()),expected_mean*4.6)
         with zipfile.ZipFile(self.service.export(self.batch,dict(data,snapshot_sha256=payload['snapshot_sha256']))) as archive:
             manifest=json.loads(archive.read('manifest.json'))
             for source in (REPORT,OBJECT_REPORT):
@@ -171,6 +178,18 @@ class TorqueWindowTests(unittest.TestCase):
             rows=list(csv.DictReader(io.StringIO(archive.read('catalog_loss_window.csv').decode('utf-8-sig'))))
             self.assertAlmostEqual(float(rows[0]['core_loss_time_weighted_mean_W']),expected_mean)
             self.assertEqual(rows[0]['execution'],artifact)
+            object_csv=archive.read('catalog_object_loss_window.csv')
+            self.assertEqual(digest(object_csv),manifest['files']['catalog_object_loss_window.csv'])
+            object_rows=list(csv.DictReader(io.StringIO(object_csv.decode('utf-8-sig'))))
+            self.assertEqual(len(object_rows),50)
+            for row in object_rows:
+                self.assertEqual(row['execution'],artifact)
+                self.assertEqual(row['object_loss_csv_sha256'],loss['csv_hashes'][OBJECT_REPORT])
+                self.assertEqual(int(row['n_samples']),47)
+                actual=by_object[row['object_name']]
+                self.assertEqual(row['group'],actual['group'])
+                self.assertEqual(float(row['time_weighted_mean_W']),actual['time_weighted_mean_W'])
+                self.assertEqual(float(row['integrated_energy_mJ']),actual['integrated_energy_mJ'])
 
     def test_missing_object_report_keeps_total_without_inventing_groups(self):
         self.attach_catalog_loss(object_status='native_quantities_unavailable')
@@ -179,18 +198,25 @@ class TorqueWindowTests(unittest.TestCase):
         loss=payload['records'][0]['catalog_loss_window']
         self.assertAlmostEqual(loss['time_weighted_mean_W']['CoreLoss'],20.04)
         self.assertIsNone(loss['core_loss_breakdown'])
+        self.assertEqual(loss['core_loss_by_object'],[])
         self.assertEqual(loss['object_report_status'],'native_quantities_unavailable')
         with zipfile.ZipFile(self.service.export(self.batch,dict(data,snapshot_sha256=payload['snapshot_sha256']))) as archive:
             self.assertNotIn('raw/item_01/Catalog CoreLoss by Object.csv',archive.namelist())
+            self.assertNotIn('catalog_object_loss_window.csv',archive.namelist())
             rows=list(csv.DictReader(io.StringIO(archive.read('catalog_loss_window.csv').decode('utf-8-sig'))))
             self.assertEqual(rows[0]['insert_mean_W'],'')
 
     def test_window_cannot_hide_failed_full_report_closure(self):
         self.attach_catalog_loss(bad_first_object=True)
-        loss=self.service.analyze(self.batch,dict(items=['item_01'],window_ms=[2,8]))['records'][0]['catalog_loss_window']
+        data=dict(items=['item_01'],window_ms=[2,8])
+        payload=self.service.analyze(self.batch,data)
+        loss=payload['records'][0]['catalog_loss_window']
         self.assertLess(loss['max_abs_closure_error_W'],1e-10)
         self.assertEqual(loss['object_report_status'],'closure_failed')
         self.assertIsNone(loss['core_loss_breakdown'])
+        self.assertEqual(loss['core_loss_by_object'],[])
+        with zipfile.ZipFile(self.service.export(self.batch,dict(data,snapshot_sha256=payload['snapshot_sha256']))) as archive:
+            self.assertNotIn('catalog_object_loss_window.csv',archive.namelist())
 
     def test_changed_official_loss_bytes_block_download_and_grid_must_match(self):
         artifact=self.attach_catalog_loss()

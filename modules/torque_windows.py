@@ -96,7 +96,7 @@ def catalog_loss_window(execution, source_folder, time_ms, stats):
         time_weighted_mean_W={name:average(trace) for name,trace in traces.items()},
         electrical_frequency_Hz=result['catalog_loss']['operating_electrical_frequency_Hz'],
         csv_hashes={REPORT:csv_hashes[REPORT]}, object_report_status=object_report_status,
-        core_loss_breakdown=None, max_abs_closure_error_W=None,
+        core_loss_breakdown=None, core_loss_by_object=[], max_abs_closure_error_W=None,
         scope='Manufacturer typical catalog coefficients; trapezoidal average on selected official timestamps. Not measured losses or steady-state efficiency.')
     if object_report_status=='exported':
         scope=result['catalog_loss_native_scope']
@@ -117,6 +117,17 @@ def catalog_loss_window(execution, source_folder, time_ms, stats):
                 insert_mean_W=average(sum(objects[key] for key in object_expressions(inserts))),
                 stator_mean_W=average(objects['CoreLoss(Stator)']),
                 rotor_mean_W=average(objects['CoreLoss(Rotor_1)']))
+            groups = {'Stator': 'stator', 'Rotor_1': 'rotor'}
+            duration_ms = float(duration * 1000)
+            for name in names:
+                mean = average(objects[f'CoreLoss({name})'])
+                energy = mean * duration_ms
+                if not finite(energy):
+                    raise ValueError('目录损耗区间积分不是有限数值')
+                data['core_loss_by_object'].append(dict(
+                    object_name=name, group=groups.get(name, 'insert'),
+                    time_weighted_mean_W=mean, integrated_energy_mJ=energy,
+                ))
         else:
             data['object_report_status']='closure_failed'
     return data,raw_sources
@@ -223,6 +234,8 @@ class TorqueWindows:
             loss_writer.writerow(['item','material','execution','sampled_start_ms','sampled_stop_ms','n_samples','electrical_frequency_Hz',
                 'core_loss_time_weighted_mean_W','stranded_loss_time_weighted_mean_W','solid_loss_time_weighted_mean_W',
                 *groups,'object_report_status','max_abs_closure_error_W','catalog_loss_csv_sha256','object_loss_csv_sha256'])
+            object_fields = ('object_name', 'group', 'time_weighted_mean_W', 'integrated_energy_mJ')
+            object_rows = []
             for record in payload['records']:
                 if 'catalog_loss_window' not in record:continue
                 loss=record['catalog_loss_window']
@@ -231,8 +244,27 @@ class TorqueWindows:
                     loss['electrical_frequency_Hz'],*[loss['time_weighted_mean_W'][name] for name in QUANTITIES],
                     *[breakdown.get(name) for name in groups],loss['object_report_status'],loss['max_abs_closure_error_W'],
                     loss['csv_hashes'][REPORT],loss['csv_hashes'].get(OBJECT_REPORT)])
+                for entry in loss['core_loss_by_object']:
+                    object_rows.append([
+                        record['item'], record['material_name'], record['execution_id'],
+                        *loss['sampled_window_ms'], loss['n_samples'], *[entry[field] for field in object_fields],
+                        loss['csv_hashes'][OBJECT_REPORT],
+                    ])
             files['catalog_loss_window.csv']=loss_table.getvalue().encode('utf-8-sig')
             files['README.txt']+='catalog_loss_window.csv 使用同一组选中原采样点，对厂家目录系数估算的官方损耗按实际时间作梯形积分并除以采样时长；逐对象铁损闭合通过才列分组，缺项留空。\n'.encode('utf8')
+            if object_rows:
+                object_table = io.StringIO(newline='')
+                object_writer = csv.writer(object_table)
+                object_writer.writerow([
+                    'item', 'material', 'execution', 'sampled_start_ms', 'sampled_stop_ms', 'n_samples',
+                    *object_fields, 'object_loss_csv_sha256',
+                ])
+                object_writer.writerows(object_rows)
+                files['catalog_object_loss_window.csv'] = object_table.getvalue().encode('utf-8-sig')
+                files['README.txt'] += (
+                    'catalog_object_loss_window.csv 给出闭合通过的定子、转子与 48 个插片各自的区间平均铁损（W）'
+                    '和积分能量（mJ）。原数值判据同时保存在 summary.csv 和 analysis.json。\n'
+                ).encode('utf8')
         files['manifest.json']=json_bytes(dict(version=VERSION,batch=artifact,snapshot_sha256=payload['snapshot_sha256'],files={name:digest(raw) for name,raw in files.items()},new_native_solves=0,original_acceptance_changed=False))
         out=io.BytesIO()
         with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as archive:
