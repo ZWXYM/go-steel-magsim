@@ -67,6 +67,14 @@ def ridge_weights(train_features, target_feature, lam):
     return cap_weights(w)
 
 
+def reference_root(project, root=None):
+    """Folder holding calibration/pilot_20261003_n8: the program copy, else the thesis root."""
+    for base in (project, root):
+        if base is not None and (Path(base) / REFERENCE_DIR / 'manifest.json').is_file():
+            return Path(base)
+    raise ValueError('找不到参考曲线 calibration/pilot_20261003_n8（程序目录与资源目录中都没有）')
+
+
 class ReferenceSet:
     """Engineering reference curves and nominal parameters of the reference grades."""
 

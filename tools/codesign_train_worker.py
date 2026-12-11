@@ -15,6 +15,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--record-dir', type=Path, required=True)
     ap.add_argument('--project', type=Path, required=True)
+    ap.add_argument('--reference-root', type=Path, help='folder with calibration/pilot_20261003_n8 (default: --project)')
     a = ap.parse_args()
     sys.path.insert(0, str(a.project.resolve()))
     from modules.codesign_library import GrainLibrary
@@ -28,7 +29,7 @@ def main():
     library = GrainLibrary(cfg['library_path'])
     if library.sha256 != cfg['library_sha256']:
         raise SystemExit('晶粒响应库哈希与任务配置不符')
-    reference = ReferenceSet.load(a.project)
+    reference = ReferenceSet.load(a.reference_root or a.project)
     if reference.sha256 != cfg['reference_sha256']:
         raise SystemExit('参考曲线哈希与任务配置不符')
     train_cfg = {k: cfg[k] for k in DEFAULT_TRAINING}

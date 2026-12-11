@@ -19,7 +19,7 @@ from pathlib import Path
 
 from modules.codesign_design import DesignStudies, texture_line
 from modules.codesign_materials import TextureEvaluator, TextureMaterials, parse_texture
-from modules.codesign_model import GRADES, PARAM_NAMES, ReferenceSet, nested_holdout
+from modules.codesign_model import GRADES, PARAM_NAMES, ReferenceSet, nested_holdout, reference_root
 from modules.codesign_motor import CodesignMotor
 from modules.codesign_store import RecordStore, read_json, sha256_file, utc_now, write_json_atomic
 from modules.codesign_surrogate import DEFAULT_TRAINING, SUPPORT_MAX, validate_training_config
@@ -32,7 +32,8 @@ class CodesignService:
         self.project, self.root = Path(project).resolve(), Path(root).resolve()
         self.base = Path(storage).resolve() / 'codesign'
         self.base.mkdir(parents=True, exist_ok=True)
-        self.reference = ReferenceSet.load(self.project)
+        self.reference_base = reference_root(self.project, self.root)
+        self.reference = ReferenceSet.load(self.reference_base)
         self.materials = TextureMaterials(self.base / 'materials')
         self.motor = CodesignMotor(self.root, self.base / 'motor', self.project, self.materials)
         self.studies = DesignStudies(self.base / 'studies')
@@ -176,7 +177,7 @@ class CodesignService:
                                                        library_sha256=lib.sha256, reference_sha256=self.reference.sha256))
         self.surrogates.set_state(record_id, status='training', started_utc=utc_now())
         cmd = [sys.executable, '-X', 'utf8', str(self.project / 'tools/codesign_train_worker.py'),
-               '--record-dir', str(folder), '--project', str(self.project)]
+               '--record-dir', str(folder), '--project', str(self.project), '--reference-root', str(self.reference_base)]
         log = open(folder / 'progress.log', 'a', encoding='utf-8')
         p = subprocess.Popen(cmd, cwd=self.project, stdout=log, stderr=subprocess.STDOUT)
         self.trainings[record_id] = p

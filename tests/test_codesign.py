@@ -299,6 +299,16 @@ class MaterialCaseStudyTests(Synthetic):
             run_study(motor, ev, dict(baseline=[cands[0]['id']], candidates=[cands[1]['id']]))
 
 
+class ReferenceRootTests(unittest.TestCase):
+    def test_reference_found_in_program_copy_or_thesis_root(self):
+        from modules.codesign_model import reference_root
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(reference_root(PROJECT, d), PROJECT)
+            self.assertEqual(reference_root(d, PROJECT), PROJECT)
+            with self.assertRaises(ValueError):
+                reference_root(d, d)
+
+
 class RouteTests(Synthetic):
     def client(self, cpu_only=False):
         from flask import Flask
