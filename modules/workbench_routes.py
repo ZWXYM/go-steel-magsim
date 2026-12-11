@@ -56,7 +56,7 @@ from modules.calibration_regularized import default_eligible
 SYSTEM_GUIDE_DOCUMENTS=frozenset(('system_user_guide.md','custom_material_full_chain_20261020.md','batch_result_views_20261020.md',
     'actual_motor_material_exports_20261106.md','engineering_motor_mode_20261105.md','motor_dataset_export_20261106.md',
     'plan_results_20261110.md','torque_windows_20261022.md','external_bh_validation.md','measured_loop_loss.md',
-    'frequency_loss_validation.md','reference_curve_origin_20261202.md'))
+    'frequency_loss_validation.md','reference_curve_origin_20261202.md','codesign_platform.md'))
 
 
 def create_workbench(project,storage=None,root=None,script_history=None):
@@ -113,6 +113,9 @@ def create_workbench(project,storage=None,root=None,script_history=None):
     bp.register_blueprint(create_plan_result_routes(MotorPlanResults(plans,storage)))
     from modules.motor_data_coverage import MotorDataCoverage,create_motor_coverage_routes
     bp.register_blueprint(create_motor_coverage_routes(MotorDataCoverage(optimization)))
+    from modules.codesign_routes import create_codesign_routes
+    # Built on first use, so a copy without the co-design data still starts every other page.
+    bp.register_blueprint(create_codesign_routes(lambda:__import__('modules.codesign_service',fromlist=['x']).CodesignService(project,root,storage)))
     if os.environ.get('MAGSIM_CPU_ONLY')=='1':
         bp.record_once(lambda state:install_cpu_policy(state.app))
     bp.record_once(lambda state:install_source_guard(state.app,identity))
