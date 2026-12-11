@@ -10,6 +10,9 @@ ANALYSIS_POSTS = frozenset((
 ))
 
 
+from modules.codesign_routes import CPU_SAFE as CODESIGN_CPU_SAFE
+
+
 def install_cpu_policy(app):
     @app.before_request
     def cpu_only_submissions():
@@ -27,6 +30,7 @@ def install_cpu_policy(app):
                 or re.fullmatch(r'/api/workbench/optimization/sensitivity/csens_[0-9a-f]{12}/applications',path)
                 or re.fullmatch(r'/api/workbench/optimization/study-applications/sapply_[0-9a-f]{16}/scan-plan',path)
                 or re.fullmatch(r'/api/workbench/calibrations/cal_[0-9a-f]{12}/predict(?:-excluded)?',path)
-                or re.fullmatch(r'/api/workbench/motor/jobs/scan_[0-9a-f]{12}/export',path))
+                or re.fullmatch(r'/api/workbench/motor/jobs/scan_[0-9a-f]{12}/export',path)
+                or any(re.fullmatch(pattern,path) for pattern in CODESIGN_CPU_SAFE))
             if not safe:
                 return jsonify(error='当前窗口为 CPU 分析模式；校准、准备和整理可用，求解与训练请从普通模式工作台提交'),423

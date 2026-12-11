@@ -1,5 +1,7 @@
 # GO-Steel MagSim — 取向硅钢微磁仿真与材料校准
 
+新增[织构—电机协同设计](docs/codesign_platform.md)（网页 `/codesign`）：织构参数经晶粒响应库、关联模型和 XGBoost 快速预测得到 RD/TD B–H 曲线，生成插片材料，在算例一、算例二上求解或导入论文已有 Maxwell 结果，按筛选评分给出可信织构范围与推荐织构。论文数据一次导入：`tools/import_codesign_data.py --review <review 目录>`。
+
 保存转矩可并列查看算术均值、时间积分均值、工况功率和原周期判据。公开的新检出可直接复算原生质量审计。 [转矩统计与复算入口](docs/verified_torque_windows_20261202.md)
 
 新增[三个保存数据对照](docs/engineering_result_scope_20261202.md)。核对同输入 B30P105 的首周期差、外部 B–H 对两版留出预测的覆盖及原 V8_2 筛选到闭环复算的结果。当前公开的汇总保留工况与判据。
