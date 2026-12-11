@@ -1,75 +1,169 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>织构—电机协同设计</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#1e293b;font:14px system-ui,"Microsoft YaHei",sans-serif}
-header{background:#162b43;color:#fff;padding:20px max(20px,calc((100vw - 1240px)/2))}header h1{margin:0 0 6px;font-size:23px}header a{color:#dbeafe;margin-right:14px}
-nav{display:flex;gap:4px;flex-wrap:wrap;margin-top:14px}nav button{background:#24405f;color:#e2e8f0;border:0;padding:8px 14px;border-radius:6px 6px 0 0;cursor:pointer;font-size:14px}nav button.on{background:#f4f7fb;color:#162b43;font-weight:600}
-main{max-width:1240px;margin:auto;padding:20px}section.tab{display:none}section.tab.on{display:block}
-.card{background:#fff;border:1px solid #dce5ef;border-radius:10px;padding:18px 20px;margin-bottom:16px}.card h2{font-size:17px;margin:0 0 10px}.card h3{font-size:15px;margin:14px 0 8px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569}
-input,select{border:1px solid #cbd8e6;border-radius:5px;padding:6px 8px;font:inherit;min-width:90px}input.wide{min-width:420px}
-button.act{background:#2364ad;color:#fff;border:0;border-radius:5px;padding:7px 14px;cursor:pointer}button.sec{background:#fff;color:#244668;border:1px solid #cbd8e6;border-radius:5px;padding:6px 12px;cursor:pointer}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#1e293b;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+a{color:#1d5fa8}
+header{background:#162b43;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:19px;font-weight:600}header .sub{color:#b6c8de;font-size:12.5px}
+header .links{margin-left:auto;display:flex;gap:14px;align-items:center}header .links a{color:#dbeafe}
+#activity{font-size:12.5px;background:#24405f;border-radius:14px;padding:3px 12px;cursor:pointer;color:#e2e8f0}
+#activity.busy{background:#b45309;color:#fff}
+.layout{display:grid;grid-template-columns:220px 1fr;max-width:1400px;margin:auto;gap:18px;padding:18px}
+@media(max-width:960px){.layout{grid-template-columns:1fr}}
+nav#steps{display:flex;flex-direction:column;gap:4px;position:sticky;top:70px;align-self:start}
+nav#steps button{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;border:1px solid #dce5ef;border-radius:8px;padding:9px 11px;cursor:pointer;font:inherit;color:#1e293b}
+nav#steps button.on{border-color:#2364ad;background:#eaf2fc;font-weight:600}
+nav#steps .num{flex:none;width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:12px;display:flex;align-items:center;justify-content:center}
+nav#steps button.done .num{background:#16a34a;color:#fff}nav#steps button.todo .num{background:#f59e0b;color:#fff}
+nav#steps .badge{margin-left:auto;font-size:11.5px;color:#64748b;font-weight:400}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:#fff;border:1px solid #dce5ef;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:16.5px;margin:0 0 10px}.card h3{font-size:14.5px;margin:14px 0 8px}
+.intro{color:#475569;margin:-4px 0 12px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#475569}
+.row label.chk{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:#1e293b}
+.hint{font-size:11.5px;color:#94a3b8}
+input,select{border:1px solid #cbd8e6;border-radius:5px;padding:6px 8px;font:inherit;min-width:80px;background:#fff}input[type=checkbox]{min-width:0;padding:0}input.wide{min-width:460px}input.mid{min-width:200px}
+input.invalid{border-color:#dc2626;background:#fef2f2}
+button.act{background:#2364ad;color:#fff;border:0;border-radius:5px;padding:7px 14px;cursor:pointer;font:inherit}
+button.act.big{padding:9px 18px;font-size:14.5px}
+button.sec{background:#fff;color:#244668;border:1px solid #cbd8e6;border-radius:5px;padding:5px 11px;cursor:pointer;font:inherit}
+button.link{background:none;border:0;color:#1d5fa8;cursor:pointer;padding:0;font:inherit;text-decoration:underline}
 button:disabled{opacity:.5;cursor:default}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e5edf5;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f5f9;font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
-.ok{color:#15803d}.bad{color:#b91c1c}.warn{color:#b45309}.muted{color:#64748b}.msg{min-height:20px;margin-top:8px}.notice{background:#fff7df;padding:10px 12px;border-radius:6px;line-height:1.7}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.grid2{grid-template-columns:1fr}input.wide{min-width:240px}}
-svg.plot{width:100%;height:280px;background:#fff}code{font-family:Consolas,monospace;font-size:12px}pre{white-space:pre-wrap;font-size:12px;background:#f8fafc;padding:8px;border-radius:6px;max-height:220px;overflow:auto}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#e2e8f0}.pill.ok{background:#dcfce7}.pill.bad{background:#fee2e2}.pill.warn{background:#fef3c7}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.chips .lbl{color:#64748b;font-size:12.5px;margin-right:2px}
+.chips button{background:#f1f5f9;border:1px solid #dce5ef;border-radius:14px;padding:3px 11px;cursor:pointer;font:inherit;font-size:12.5px}
+.chips button:hover{background:#e0ecfa}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e5edf5;padding:5px 7px;text-align:left;vertical-align:top}td:first-child{white-space:nowrap}
+th{background:#f1f5f9;font-weight:600;position:sticky;top:0}td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.sel td{background:#f0f7ff}tr.click{cursor:pointer}tr.click:hover td{background:#f8fbff}
+.ok{color:#15803d}.bad{color:#b91c1c}.warn{color:#b45309}.muted{color:#64748b}.msg{min-height:20px;margin-top:8px}
+.notice{background:#fff7df;border:1px solid #fde68a;padding:10px 12px;border-radius:6px;line-height:1.7}
+.good{background:#ecfdf3;border:1px solid #bbf7d0;padding:12px 14px;border-radius:8px;line-height:1.7}
+.hero{background:linear-gradient(90deg,#eaf6ee,#f4fbf6);border:1px solid #bbf7d0;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.hero .big{font-size:20px;font-weight:700;color:#14532d}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:1100px){.grid2,.grid3{grid-template-columns:1fr}input.wide{min-width:260px}}
+svg.plot{width:100%;height:290px;background:#fff}code{font-family:Consolas,monospace;font-size:12px;word-break:break-all}
+pre{white-space:pre-wrap;font-size:12px;background:#f8fafc;padding:8px;border-radius:6px;max-height:240px;overflow:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#e2e8f0;white-space:nowrap}
+.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}.pill.warn{background:#fef3c7;color:#92400e}.pill.run{background:#dbeafe;color:#1e40af}
+details{margin-top:10px}details summary{cursor:pointer;color:#1d5fa8}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}@media(max-width:1100px){.flow{grid-template-columns:1fr}}
+.flow .step{border:1px solid #dce5ef;border-radius:10px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.flow .step.done{border-color:#86efac;background:#f6fef9}.flow .step.todo{border-color:#fcd34d;background:#fffbeb}
+.flow .step h3{margin:0;font-size:14px}.flow .step .st{font-size:12.5px;color:#475569;flex:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}.kv dt{color:#64748b}.kv dd{margin:0}
+.pager{display:flex;gap:6px;align-items:center;margin-top:8px}
+.matpick{max-height:220px;overflow:auto;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;min-width:420px}
+.matpick label{display:flex;gap:6px;align-items:center;padding:2px 0;font-size:13px;color:#1e293b}
+#toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:20}
+#toast div{background:#1e293b;color:#fff;padding:9px 14px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:420px}
+#toast div.bad{background:#b91c1c}#toast div.ok{background:#166534}
+.scroll{max-height:460px;overflow:auto}
 </style></head><body>
-<header><h1>织构—电机协同设计</h1><div>织构参数 → 晶粒响应库与关联模型 → XGBoost 快速预测 → 插片材料 → 电机算例一、算例二 → 筛选评分与可信织构推荐</div>
-<div style="margin-top:8px"><a href="/system">系统首页</a><a href="/system/guide/codesign_platform.md">协同设计说明</a></div>
-<nav id="tabs"><button data-tab="overview" class="on">模型与数据</button><button data-tab="texture">织构材料</button><button data-tab="scan">可信范围扫描</button><button data-tab="motor">电机算例</button><button data-tab="design">设计优化</button></nav></header>
+<header><div><h1>织构—电机协同设计</h1><div class="sub">织构参数 → B–H 曲线 → 插片材料 → 电机仿真 → 评分与可信织构推荐</div></div>
+<div class="links"><span id="activity" title="后台任务">空闲</span><a href="/system">系统首页</a><a href="/system/guide/codesign_platform.md" target="_blank">使用说明</a></div></header>
+<div class="layout">
+<nav id="steps">
+<button data-tab="home"><span class="num">⌂</span>总览<span class="badge" id="b-home"></span></button>
+<button data-tab="data"><span class="num">1</span>数据与模型<span class="badge" id="b-data"></span></button>
+<button data-tab="texture"><span class="num">2</span>织构设计<span class="badge" id="b-texture"></span></button>
+<button data-tab="scan"><span class="num">3</span>可信范围<span class="badge" id="b-scan"></span></button>
+<button data-tab="motor"><span class="num">4</span>电机仿真<span class="badge" id="b-motor"></span></button>
+<button data-tab="design"><span class="num">5</span>评分推荐<span class="badge" id="b-design"></span></button>
+</nav>
 <main>
-<section class="tab on" id="tab-overview">
-<div class="card"><h2>当前状态</h2><div id="ovStatus" class="muted">正在读取…</div></div>
+
+<section class="tab" id="tab-home">
+<div class="card"><h2>工作流程</h2><p class="intro">按 1→5 依次完成即可得到可信织构范围与推荐织构。每一步完成后，页面会提示下一步并把结果自动带过去。</p>
+<div class="flow" id="flow"></div></div>
 <div class="grid2">
-<div class="card"><h2>晶粒响应库（A1）</h2><div id="libInfo" class="muted">—</div>
-<div class="row" style="margin-top:10px"><label>library.npz 本机路径<input class="wide" id="libPath" placeholder="D:\Project\go-steel-claude-review\review\补算\A1_晶粒响应库\library.npz"></label><button class="act" id="libImport">导入</button></div><div class="msg" id="libMsg"></div>
-<h3>关联模型整牌号嵌套留出（A2）</h3><button class="sec" id="holdoutBtn">计算/读取留出检验</button><div id="holdout" class="msg"></div></div>
-<div class="card"><h2>XGBoost 快速预测器（A3）</h2><div id="surList" class="muted">—</div>
-<h3>训练新模型</h3><div class="row"><label>样本数<input id="trN" type="number" value="3000" min="100" max="20000"></label><label>线程数<input id="trJobs" type="number" value="8" min="1" max="64"></label><label><span>整牌号留出</span><select id="trHold"><option value="0">不做</option><option value="1">做（约 4 倍时间）</option></select></label><button class="act" id="trStart">开始训练</button></div>
-<h3>导入已有模型</h3><div class="row"><label>模型文件（.json/.ubj）<input class="wide" id="surPath" placeholder="D:\Project\go-steel-claude-review\review\补算\A3_XGBoost\a3_xgb_full.json"></label><button class="sec" id="surImport">导入并核对</button></div><div class="msg" id="surMsg"></div></div>
-</div></section>
+<div class="card"><h2>当前数据</h2><div id="homeData" class="muted">正在读取…</div></div>
+<div class="card"><h2>最近的推荐</h2><div id="homeRec" class="muted">还没有评分研究。</div></div>
+</div>
+</section>
+
+<section class="tab" id="tab-data">
+<div class="card"><h2>一键导入论文数据</h2><p class="intro">选择论文审查目录（含 <code>补算\A1_晶粒响应库</code>、<code>补算\A3_XGBoost</code>、<code>maxwell_runs</code>），平台会导入晶粒响应库、XGBoost 预测器、算例二模板和全部已求解的 Maxwell 算例。源文件只读，可重复执行，已导入的项目会跳过。</p>
+<div class="row"><label>论文审查目录<input class="wide" id="revPath" list="revList" placeholder="D:\Project\go-steel-claude-review\review"><datalist id="revList"></datalist></label><button class="act" id="revImport">开始导入</button></div>
+<div class="msg" id="revMsg"></div><div id="revRows"></div></div>
+<div class="grid2">
+<div class="card"><h2>晶粒响应库与关联模型</h2><div id="libInfo" class="muted">—</div>
+<h3>整牌号嵌套留出检验</h3><p class="muted">把每个牌号整体留出、由其余三个牌号预测，衡量关联模型的外推误差。</p><button class="sec" id="holdoutBtn">计算 / 读取</button><div id="holdout" class="msg"></div>
+<details><summary>手动导入其他 library.npz</summary><div class="row" style="margin-top:8px"><label>library.npz 本机路径<input class="mid" id="libPath"></label><button class="sec" id="libImport">导入</button></div><div class="msg" id="libMsg"></div></details></div>
+<div class="card"><h2>XGBoost 快速预测器</h2><div id="surList" class="muted">—</div><div class="msg" id="surMsg"></div>
+<details><summary>训练新预测器</summary><div class="row" style="margin-top:8px"><label>样本数<input id="trN" type="number" value="3000" min="100" max="20000"></label><label>线程数<input id="trJobs" type="number" value="8" min="1" max="64"></label><label>整牌号留出<select id="trHold"><option value="0">不做</option><option value="1">做（约 4 倍时间）</option></select></label><button class="sec" id="trStart">开始训练</button></div><p class="hint">训练在后台进行，可离开本页；完成后在上表中“设为当前”。</p></details>
+<details><summary>导入已有模型文件</summary><div class="row" style="margin-top:8px"><label>模型文件（.json / .ubj）<input class="mid" id="surPath"></label><button class="sec" id="surImport">导入并与生成器核对</button></div></details></div>
+</div>
+<div class="card"><h2>电机模型</h2><div id="machList" class="muted">—</div>
+<details><summary>登记或更换模板 .aedt</summary><div class="row" style="margin-top:8px"><label>电机<select id="tplMachine"><option value="case2">算例二</option><option value="case1">算例一</option></select></label><label>模板 .aedt 本机路径<input class="wide" id="tplPath"></label><button class="sec" id="tplSet">登记（复制一份）</button></div><div class="msg" id="tplMsg"></div></details>
+<details><summary>只导入某个 Maxwell 结果文件夹</summary><div class="row" style="margin-top:8px"><label>maxwell_runs\cases 或单个算例文件夹<input class="wide" id="impFolder"></label><label>名称包含（可空）<input id="impPat" placeholder="M2G_"></label><button class="sec" id="impRun">只读导入</button></div><div class="msg" id="impMsg"></div></details>
+<p class="muted" id="storageInfo"></p></div>
+</section>
 
 <section class="tab" id="tab-texture">
-<div class="card"><h2>织构 → 轧向/横向 B–H 曲线</h2>
-<div class="row"><label>Goss 占比 q<input id="tq" type="number" step="0.01" value="0.88"></label><label>平均偏角 θ0（°）<input id="tt" type="number" step="0.1" value="3.8"></label><label>织构半宽 s（°）<input id="ts" type="number" step="0.1" value="5.8"></label><label>Si（%）<input id="tsi" type="number" step="0.05" value="3.1"></label>
-<label>计算方式<select id="tEngine"><option value="">自动</option><option value="generator">精确生成器（关联模型）</option><option value="surrogate">XGBoost 快速预测</option></select></label><button class="act" id="tEval">计算</button></div>
-<div class="row" style="margin-top:8px"><span class="muted">四个参考牌号：</span><span id="gradeBtns"></span></div>
-<div class="msg" id="tMsg"></div><div id="tResult"></div><svg class="plot" id="tPlot"></svg>
-<h3>保存为插片材料</h3><div class="row"><label>材料名（AEDT 名称）<input id="mName" placeholder="X3_q088"></label><label>厚度 mm（空=按最近牌号）<input id="mThick" type="number" step="0.01"></label><button class="act" id="mSave">保存材料</button></div><div class="msg" id="mMsg"></div></div>
-<div class="card"><h2>已保存的织构材料</h2><div id="matList" class="muted">—</div></div>
+<div class="grid2">
+<div class="card"><h2>织构参数</h2>
+<div class="chips" id="presets"></div>
+<div class="row" style="margin-top:10px">
+<label>Goss 占比 q<input id="tq" type="number" step="0.01" value="0.88" data-keep><span class="hint" id="lim-q"></span></label>
+<label>平均偏角 θ0（°）<input id="tt" type="number" step="0.1" value="3.8" data-keep><span class="hint" id="lim-theta0_deg"></span></label>
+<label>织构半宽 s（°）<input id="ts" type="number" step="0.1" value="5.8" data-keep><span class="hint" id="lim-s_deg"></span></label>
+<label>Si（%）<input id="tsi" type="number" step="0.05" value="3.1" data-keep><span class="hint" id="lim-Si_pct"></span></label></div>
+<div class="row" style="margin-top:10px"><label>计算方式<select id="tEngine" data-keep><option value="">自动（单点用精确生成器）</option><option value="surrogate">XGBoost 快速预测</option><option value="generator">精确生成器（关联模型）</option></select></label>
+<label class="chk"><input type="checkbox" id="tCompare" checked data-keep> 叠加最近参考牌号</label><button class="act" id="tEval">计算 B–H 曲线</button></div>
+<div class="msg" id="tMsg"></div><div id="tResult"></div></div>
+<div class="card"><h2>B–H 曲线</h2><svg class="plot" id="tPlot"></svg>
+<h3>保存为插片材料</h3><div class="row"><label>材料名（AEDT 名称）<input id="mName" class="mid" placeholder="自动：T_q088_t38_s58"></label><label>厚度 mm<input id="mThick" type="number" step="0.01" placeholder="按最近牌号"></label><button class="act" id="mSave">保存材料</button></div>
+<div class="msg" id="mMsg"></div><div id="mNext"></div></div>
+</div>
+<div class="card"><h2>已保存的织构材料 <span class="muted" id="matCount"></span></h2><div id="matList" class="muted scroll">—</div></div>
 </section>
 
 <section class="tab" id="tab-scan">
-<div class="card"><h2>织构范围扫描</h2><p class="muted">每个点给出到四牌号标准化参数凸包的支持距离（≤ 0.2 为支持域内）与轧向 B800。可信 = 在支持域内且 B800 落在已验证电机结果的范围 1.822–1.985 T 内。</p>
-<div class="row"><label>扫描方式<select id="scMode"><option value="line">沿牌号趋势线（θ0、s 随 q 线性回归）</option><option value="grid">q × θ0 网格（s、Si 固定）</option></select></label>
-<label>q 最小<input id="scQ0" type="number" step="0.01" value="0.76"></label><label>q 最大<input id="scQ1" type="number" step="0.01" value="0.95"></label><label>点数<input id="scN" type="number" value="20"></label>
-<label>θ0 范围（网格）<input id="scT" value="2,7,11"></label><label>s（网格）<input id="scS" type="number" value="6"></label><label>Si<input id="scSi" type="number" step="0.05" value="3.1"></label><button class="act" id="scRun">扫描</button></div>
-<div class="msg" id="scMsg"></div><svg class="plot" id="scPlot"></svg><div id="scTable"></div></div>
+<div class="card"><h2>可信织构范围扫描</h2><p class="intro">对一批织构计算到四个参考牌号参数凸包的支持距离（≤ 0.2 为支持域内）和轧向 B800。<b>可信</b> = 在支持域内，且 B800 落在已验证电机结果的范围（1.822–1.985 T）内。</p>
+<div class="chips"><span class="lbl">常用：</span><button id="scPresetLine">沿牌号趋势线 q 0.76–0.95</button><button id="scPresetGrid">q × θ0 网格</button></div>
+<div class="row" style="margin-top:10px"><label>扫描方式<select id="scMode" data-keep><option value="line">沿牌号趋势线（θ0、s 随 q 线性）</option><option value="grid">q × θ0 网格（s、Si 固定）</option></select></label>
+<label>q 最小<input id="scQ0" type="number" step="0.01" value="0.76" data-keep></label><label>q 最大<input id="scQ1" type="number" step="0.01" value="0.95" data-keep></label><label>q 点数<input id="scN" type="number" value="20" data-keep></label>
+<span id="scGridOpts" class="row"><label>θ0 最小,最大,点数<input id="scT" value="2,7,11" data-keep></label><label>s（°）<input id="scS" type="number" value="6" data-keep></label></span>
+<label>Si（%）<input id="scSi" type="number" step="0.05" value="3.1" data-keep></label><button class="act" id="scRun">开始扫描</button></div>
+<div class="msg" id="scMsg"></div></div>
+<div class="card" id="scResultCard" style="display:none"><div id="scSummary"></div><svg class="plot" id="scPlot"></svg>
+<div class="row" style="margin:8px 0"><label class="chk"><input type="checkbox" id="scOnlyTrusted"> 只看可信</label><button class="sec" id="scSave" disabled>把勾选的织构保存为材料</button><span class="muted" id="scSel"></span></div>
+<div id="scTable" class="scroll"></div><div class="msg" id="scSaveMsg"></div></div>
 </section>
 
 <section class="tab" id="tab-motor">
-<div class="card"><h2>电机模型</h2><div id="machList" class="muted">—</div>
-<div class="row" style="margin-top:8px"><label>算例<select id="tplMachine"><option value="case2">case2</option><option value="case1">case1</option></select></label><label>模板 .aedt 本机路径<input class="wide" id="tplPath" placeholder="D:\Project\go-steel-claude-review\review\maxwell_runs\motor2\M2_SynRRotor_probe.aedt"></label><button class="sec" id="tplSet">登记模板（复制一份）</button></div><div class="msg" id="tplMsg"></div></div>
-<div class="card"><h2>新建算例</h2>
-<div class="row"><label>电机<select id="cMachine"><option value="case1">算例一（4p18s，48 片）</option><option value="case2">算例二（SynRRotor，20 条）</option></select></label><label>算例名<input id="cName" placeholder="M2_X3_x1"></label>
-<label>插片<select id="cFill"></select></label><label id="cLibWrap">AEDT 库材料<select id="cLib"></select></label><label id="cMatWrap">织构材料<select id="cMat"></select></label></div>
-<div class="row" style="margin-top:8px"><label>电流（峰值）<input id="cI" placeholder="空=模板默认"></label><label id="cPhWrap">电流角<input id="cPh" value="-35deg"></label><label>每周期步数<input id="cSteps" type="number" value="90"></label><label>周期数<input id="cCyc" type="number" value="3"></label><label>核数<input id="cCores" type="number" value="4"></label>
-<label>只校验不求解<select id="cDry"><option value="0">否</option><option value="1">是（检查模型）</option></select></label><button class="act" id="cPrep">准备算例</button></div>
-<div class="msg" id="cMsg"></div><p class="muted" id="cNote"></p></div>
-<div class="card"><h2>算例与结果</h2><div class="row"><button class="sec" id="cRefresh">刷新</button><button class="sec" id="qRecover">检查队列</button><span id="qStatus" class="muted"></span></div>
-<h3>导入已有 Maxwell 结果</h3><div class="row"><label>maxwell_runs\cases 文件夹或单个算例<input class="wide" id="impFolder" placeholder="D:\Project\go-steel-claude-review\review\maxwell_runs\cases"></label><label>名称包含（可空）<input id="impPat" placeholder="M2G_"></label><button class="sec" id="impRun">只读导入</button></div><div class="msg" id="impMsg"></div>
-<div id="caseList" class="muted" style="margin-top:10px">—</div><div id="caseDetail"></div></div>
+<div class="card"><h2>新建电机算例</h2>
+<div id="mReady" class="msg"></div>
+<div class="row"><label>电机<select id="cMachine" data-keep><option value="case1">算例一（4p18s，48 片插片）</option><option value="case2">算例二（SynRRotor，20 条插片）</option></select></label>
+<label>插片填充<select id="cFill"></select></label><label id="cLibWrap">AEDT 库材料<select id="cLib"></select></label></div>
+<div id="cMatWrap" style="margin-top:10px"><div class="row" style="margin-bottom:4px"><span class="muted">选择织构材料（可多选，每个材料建一个算例）：</span><button class="link" id="cMatAll">全选可信</button><button class="link" id="cMatNone">清空</button></div><div class="matpick" id="cMatPick"></div></div>
+<div class="row" style="margin-top:10px"><label>电流（峰值）<input id="cI" placeholder="模板默认"></label><label id="cPhWrap">电流角<input id="cPh" value="-35deg"></label><label>每周期步数<input id="cSteps" type="number" value="90" data-keep></label><label>周期数<input id="cCyc" type="number" value="3" data-keep></label><label>核数<input id="cCores" type="number" value="4"></label>
+<label>算例名<input id="cName" class="mid" placeholder="自动"></label></div>
+<div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="cSubmit" checked data-keep> 准备后立即提交求解</label><label class="chk"><input type="checkbox" id="cDry" data-keep> 只校验模型、不求解（约 30 秒）</label></div>
+<p class="muted" id="cPreview"></p><button class="act big" id="cPrep">新建算例</button><div class="msg" id="cMsg"></div><p class="hint" id="cNote"></p></div>
+<div class="card" id="queueCard"><h2>求解队列</h2><div id="queueInfo" class="muted">队列空闲。</div></div>
+<div class="card"><h2>算例与结果 <span class="muted" id="caseCount"></span></h2>
+<div class="row"><label>电机<select id="fMachine"><option value="">全部</option><option value="case1">算例一</option><option value="case2">算例二</option></select></label>
+<label>来源<select id="fOrigin"><option value="">全部</option><option value="platform">平台新建</option><option value="imported">论文结果</option></select></label>
+<label>状态<select id="fStatus"><option value="">全部</option></select></label><label>名称 / 材料包含<input id="fText" class="mid"></label><button class="sec" id="cRefresh">刷新</button></div>
+<div class="row" style="margin-top:8px"><span class="muted" id="caseSel">勾选已完成的算例可直接做评分研究。</span><button class="sec" id="caseToDesign" disabled>用勾选的算例做评分研究 →</button></div>
+<div id="caseList" class="muted" style="margin-top:8px">—</div><div class="pager" id="casePager"></div></div>
+<div class="card" id="caseDetailCard" style="display:none"><div id="caseDetail"></div></div>
 </section>
 
 <section class="tab" id="tab-design">
-<div class="card"><h2>筛选评分与可信织构推荐</h2><p class="muted">S = w<sub>r</sub>·r<sub>T</sub> + w<sub>T</sub>·g<sub>T</sub>（r<sub>T</sub>：均方根脉动相对不填充的降幅；g<sub>T</sub>：平均转矩变化）；筛选 g<sub>T</sub> ≥ −1%、r<sub>T</sub> &gt; 0。含离群点的周期不计入。假想织构由 GO 基准算例对轧向 B800 的线性回归外推，误差带为回归残差 1σ。</p>
-<div class="row"><label>电机<select id="dMachine"><option value="case1">case1</option><option value="case2">case2</option></select></label><label>电流工况<select id="dLoad"></select></label><label>w<sub>r</sub><input id="dWr" type="number" step="0.001" value="0.776"></label><label>假想织构 q 列表<input id="dQ" value="0.80,0.84,0.88,0.92,0.95"></label><label>计算方式<select id="dEngine"><option value="">自动</option><option value="surrogate">XGBoost</option><option value="generator">精确生成器</option></select></label></div>
-<div class="grid2" style="margin-top:10px"><div><h3>不填充基准</h3><div id="dBase" class="muted">—</div></div><div><h3>候选（勾选“回归”作为外推基准）</h3><div id="dCand" class="muted">—</div></div></div>
-<div class="row"><label>研究名<input id="dName" placeholder="算例一 5A 评分"></label><button class="act" id="dRun">运行并保存</button></div><div class="msg" id="dMsg"></div></div>
+<div class="card"><h2>筛选评分与可信织构推荐</h2><p class="intro">S = w<sub>r</sub>·r<sub>T</sub> + w<sub>T</sub>·g<sub>T</sub>（r<sub>T</sub>：rms 脉动相对不填充的降幅 %；g<sub>T</sub>：平均转矩变化 %）；筛选 g<sub>T</sub> ≥ −1%、r<sub>T</sub> &gt; 0；含离群点的周期不计入。假想织构由 GO 基准算例对轧向 B800 的线性回归外推，误差带为回归残差 1σ。</p>
+<div class="row"><label>电机<select id="dMachine"><option value="case1">算例一</option><option value="case2">算例二</option></select></label><label>电流工况<select id="dLoad"></select></label>
+<label><span>权重 w<sub>r</sub></span><input id="dWr" type="number" step="0.001" value="0.776" data-keep></label><label>假想织构 q 列表<input id="dQ" class="mid" value="0.80,0.84,0.88,0.92,0.95" data-keep></label>
+<label>计算方式<select id="dEngine"><option value="">自动</option><option value="surrogate">XGBoost</option><option value="generator">精确生成器</option></select></label></div>
+<div class="grid2" style="margin-top:12px"><div><h3>不填充基准</h3><div id="dBase" class="muted">—</div></div><div><h3>候选算例 <span class="muted" style="font-weight:400">（勾选“回归”的作为外推基准）</span></h3><div id="dCand" class="muted scroll">—</div></div></div>
+<div class="row" style="margin-top:12px"><label>研究名<input id="dName" class="mid" placeholder="自动"></label><button class="act big" id="dRun">运行评分并保存</button></div><div class="msg" id="dMsg"></div></div>
 <div class="card" id="dResultCard" style="display:none"><h2>结果</h2><div id="dResult"></div><svg class="plot" id="dPlot"></svg></div>
 <div class="card"><h2>已保存的研究</h2><div id="studyList" class="muted">—</div></div>
 </section>
-</main>
+</main></div>
+<div id="toast"></div>
 <script src="/static/js/codesign.js"></script></body></html>
