@@ -38,7 +38,8 @@ def sha256(path):
 
 def write_json(path, value):
     tmp = Path(str(path) + '.tmp')
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write(json.dumps(value, ensure_ascii=False, indent=2))
     os.replace(tmp, path)
 
 
@@ -235,7 +236,8 @@ def run(folder):
             else:
                 export_report(app, 'CD_Torque', ['Moving1.Torque'], torque_csv, cfg['setup'])
         exports = ['reports/Torque Plots.csv']
-        for name in ('CoreLoss', 'StrandedLoss', 'SolidLoss'):
+        # case 2 has no core-loss objects (as in the thesis runs): a CoreLoss report would be all zeros
+        for name in (('CoreLoss', 'StrandedLoss', 'SolidLoss') if cfg['machine'] == 'case1' else ('StrandedLoss',)):
             try:
                 export_report(app, 'CD_' + name, [name], folder / 'maxwell' / f'{name}.csv', cfg['setup'])
                 exports.append(f'maxwell/{name}.csv')

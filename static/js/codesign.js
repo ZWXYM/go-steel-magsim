@@ -221,6 +221,7 @@
     const loss = c.metrics && c.metrics.loss_cycles ? Object.fromEntries(c.metrics.loss_cycles.map(l => [l.cycle, l])) : {};
     let h = `<h3>${esc(c.name)} 逐周期指标</h3>`;
     if (c.metrics && c.metrics.insert_B800_RD_T) h += `<p>插片轧向 B800 ${f(c.metrics.insert_B800_RD_T)} T</p>`;
+    if (c.metrics && c.metrics.loss_note) h += `<p class="muted">铁损：${esc(c.metrics.loss_note)}</p>`;
     h += cy.length ? '<table><tr><th>周期</th><th>点数</th><th>平均转矩</th><th>rms 脉动</th><th>峰峰值</th><th>去离群峰峰值</th><th>离群点</th><th>H6</th><th>H12</th><th>H18</th><th>铁损均值 W</th></tr>' + cy.map(r => `<tr><td>${r.cycle}</td><td>${r.n}</td><td class="n">${f(r.T_avg)}</td><td class="n">${f(r.rms_pct, 2)}%</td><td class="n">${f(r.pp_pct, 1)}%</td><td class="n">${f(r.pp_clean_pct, 1)}%</td><td class="${r.outliers ? 'warn' : ''}">${r.outliers}</td><td class="n">${f(r.H6)}</td><td class="n">${f(r.H12)}</td><td class="n">${f(r.H18)}</td><td class="n">${loss[r.cycle] ? f(loss[r.cycle].P_core_W, 2) : '—'}</td></tr>`).join('') + '</table><p class="muted">铁损仅作参考：论文已说明非线性未完全收敛时铁损不可靠；曲线材料不含铁损模型。</p>' : '<p class="muted">尚无结果。</p>';
     h += `<p>下载：${['reports/Torque Plots.csv', 'maxwell/CoreLoss.csv', 'metrics.json', 'run.log', 'insert_bh.csv'].map(n => `<a href="${API}cases/${id}/files/${n}">${n}</a>`).join(' · ')}</p>`;
     if (c.log_tail) h += `<pre>${esc(c.log_tail)}</pre>`;

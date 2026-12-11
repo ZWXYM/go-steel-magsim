@@ -24,7 +24,7 @@ import math
 import numpy as np
 
 from modules.codesign_model import GRADES, PARAM_NAMES
-from modules.codesign_store import RecordStore, utc_now
+from modules.codesign_store import RecordStore, utc_now, write_text_lf
 
 W_RIPPLE, W_TORQUE = 0.478 / (0.478 + 0.138), 0.138 / (0.478 + 0.138)
 DT_MIN = -1.0
@@ -200,7 +200,7 @@ class DesignStudies:
         result = run_study(motor, evaluator, data)
         record_id, folder = self.store.new()
         import json
-        (folder / 'study.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
+        write_text_lf(folder / 'study.json', json.dumps(result, ensure_ascii=False, indent=1))
         manifest = dict(id=record_id, kind='design_study', name=str(data.get('name') or record_id)[:80],
                         created_utc=result['created_utc'], machine=result['machine'], ipeak=result['ipeak'],
                         request={k: data.get(k) for k in ('baseline', 'candidates', 'basis', 'textures', 'engine',

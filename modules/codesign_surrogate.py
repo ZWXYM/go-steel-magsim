@@ -196,7 +196,8 @@ def train(reference, library, cfg, out_dir, progress=lambda msg: None):
     out_dir.mkdir(parents=True, exist_ok=True)
     model.save_model(str(out_dir / 'model.ubj'))
     np.savez_compressed(out_dir / 'dataset.npz', X=X, Y=Y, H=H, tr=tr, va=va, te=te, pred_te=pred_te, true_te=true_te)
-    (out_dir / 'summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding='utf-8')
+    with open(out_dir / 'summary.json', 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write(json.dumps(summary, ensure_ascii=False, indent=1))
     return summary
 
 

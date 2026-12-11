@@ -121,7 +121,7 @@ def b800_of(points):
 
 
 def write_bh(path, points):
-    with open(path, 'w', encoding='utf-8') as stream:
+    with open(path, 'w', encoding='utf-8', newline='\n') as stream:
         stream.write('H_A_per_m,B_T\n')
         for h, b in points:
             stream.write(f'{h:.6g},{b:.6g}\n')
@@ -370,6 +370,9 @@ class CodesignMotor:
                 write_bh(bh, pts)
         if bh.is_file():
             metrics['insert_B800_RD_T'] = b800_of(read_bh(bh))
+        if metrics.get('loss_cycles') and all(c['P_core_W'] == 0 for c in metrics['loss_cycles']):
+            metrics.pop('loss_cycles')
+            metrics['loss_note'] = '未计算：模型未设置铁损对象（报告全为 0）'
         write_json_atomic(folder / 'metrics.json', metrics)
         return metrics
 

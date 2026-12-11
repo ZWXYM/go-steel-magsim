@@ -199,6 +199,8 @@ class MaterialCaseStudyTests(Synthetic):
         self.assertIn("$begin 'X3_test'", amat)
         self.assertEqual(amat.count('BHCoordinates') // 2, 2)
         self.assertNotIn('core_loss', amat)
+        for name in ('curves.csv', 'bh_RD.csv', 'bh_TD.csv', 'material.amat', 'manifest.json'):
+            self.assertNotIn(b'\r', mats.store.file(m['id'], name).read_bytes())
         with self.assertRaises(ValueError):
             mats.create(ev, texture_line(self.reference)[2], 'X3_test')
         with self.assertRaises(ValueError):
@@ -246,8 +248,23 @@ class MaterialCaseStudyTests(Synthetic):
         self.assertAlmostEqual(done['metrics']['cycles'][2]['T_avg'], 2.5, places=6)
         self.assertAlmostEqual(done['metrics']['cycles'][2]['H6'], 0.3, places=6)
         self.assertAlmostEqual(done['metrics']['loss_cycles'][0]['P_core_W'], 10.0)
+        for name in ('case.json', 'manifest.json', 'metrics.json'):
+            self.assertNotIn(b'\r', (motor.cases.path(c['id']) / name).read_bytes())
         clone = motor.clone(c['id'], 'q1_try2')
         self.assertEqual(clone['state']['status'], 'prepared')
+
+    def test_all_zero_core_loss_is_reported_as_not_computed(self):
+        mats, motor = self.make_motor()
+        d = self.dir / 'runs' / 'M2L_x1_zero'
+        t = np.arange(271) * (1000 / 60) / 90
+        write_torque(d / 'reports' / 'Torque Plots.csv', t, 2.5 + 0.1 * np.sin(2 * np.pi * 6 * t / (1000 / 60)))
+        (d / 'maxwell').mkdir()
+        (d / 'maxwell' / 'CoreLoss.csv').write_text('Time [ms],CoreLoss [W]\n' + ''.join(f'{x},0\n' for x in t), encoding='utf-8')
+        (d / 'run.log').write_text('2026-12-10T09:56:53 args ' + json.dumps(dict(fill='vacuum', ipeak='4.9707A', phase='-35deg', steps=90, cycles=3)) + '\n', encoding='utf-8')
+        c = motor.import_existing(d)
+        self.assertNotIn('loss_cycles', c['metrics'])
+        self.assertIn('未计算', c['metrics']['loss_note'])
+        self.assertIsNone(motor.summary(c['id'])['P_core_W'])
 
     def test_failed_worker_marks_case_failed(self):
         mats, motor = self.make_motor()

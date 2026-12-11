@@ -30,10 +30,16 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def write_text_lf(path, text):
+    """Write UTF-8 text with LF line ends on every OS, so record hashes and downloads match across platforms."""
+    with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write(text)
+
+
 def write_json_atomic(path, value):
     path = Path(path)
     tmp = path.with_name(path.name + '.tmp')
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
+    write_text_lf(tmp, json.dumps(value, ensure_ascii=False, indent=2))
     os.replace(tmp, path)
 
 
@@ -66,7 +72,7 @@ class RecordStore:
         manifest = dict(manifest)
         manifest['files'] = {name: sha256_file(folder / name) for name in files}
         path = folder / 'manifest.json'
-        with open(path, 'x', encoding='utf-8') as stream:
+        with open(path, 'x', encoding='utf-8', newline='\n') as stream:
             stream.write(json.dumps(manifest, ensure_ascii=False, indent=2))
         return manifest
 

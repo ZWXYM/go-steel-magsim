@@ -20,7 +20,7 @@ import numpy as np
 from modules.codesign_equilibrium import MU0
 from modules.codesign_library import DIRS
 from modules.codesign_model import GRADES, J_CAP, PARAM_NAMES, nearest_grade
-from modules.codesign_store import RecordStore, utc_now
+from modules.codesign_store import RecordStore, utc_now, write_text_lf
 from modules.codesign_surrogate import SUPPORT_MAX, support_distance
 
 INPUT_LIMITS = dict(q=(0.0, 1.0), theta0_deg=(0.0, 45.0), s_deg=(0.5, 45.0), Si_pct=(0.0, 6.5))
@@ -188,15 +188,15 @@ class TextureMaterials:
         record_id, folder = self.store.new()
         files = ['curves.csv', 'bh_RD.csv', 'bh_TD.csv', 'material.amat']
         with open(folder / 'curves.csv', 'w', newline='', encoding='utf-8') as stream:
-            w = csv.writer(stream)
+            w = csv.writer(stream, lineterminator='\n')
             w.writerow(['H_A_per_m', 'B_RD_T', 'B_TD_T'])
             for i, h in enumerate(H):
                 w.writerow([f'{h:.6g}', f"{ev['B_T']['RD'][i]:.6g}", f"{ev['B_T']['TD'][i]:.6g}"])
         tables = {}
         for d in DIRS:
             tables[d] = aedt_bh(H, ev['B_T'][d])
-            (folder / f'bh_{d}.csv').write_text(bh_csv_text(tables[d]), encoding='utf-8')
-        (folder / 'material.amat').write_text(amat_text(name, tables['RD'], tables['TD']), encoding='utf-8')
+            write_text_lf(folder / f'bh_{d}.csv', bh_csv_text(tables[d]))
+        write_text_lf(folder / 'material.amat', amat_text(name, tables['RD'], tables['TD']))
         manifest = dict(id=record_id, kind='texture_material', name=name, created_utc=utc_now(), note=str(note)[:500],
                         engine=engine, engine_identity=evaluator_identity(evaluator, engine),
                         thickness_mm=thickness_mm, saturation_polarization_cap_T=J_CAP,
