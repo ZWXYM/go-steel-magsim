@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, render_template, request, send_file
 
 PREFIX = '/api/workbench/codesign'
 # POSTs allowed in the CPU-only window (no AEDT solve or model training is started by these).
-CPU_SAFE = (r'/api/workbench/codesign/(?:evaluate|scan|materials|cases|cases/import|studies|library/import|surrogates/import)',
+CPU_SAFE = (r'/api/workbench/codesign/(?:evaluate|scan|materials|cases|cases/import|studies|library/import|surrogates/import|setup/import-review)',
             r'/api/workbench/codesign/machines/case[12]/template',
             r'/api/workbench/codesign/surrogates/tsur_[0-9a-f]{12}/activate',
             r'/api/workbench/codesign/cases/tcase_[0-9a-f]{12}/(?:cancel|clone)')
@@ -78,6 +78,15 @@ def create_codesign_routes(service):
     @bp.post(PREFIX + '/library/import')
     def library_import():
         return no_store(service.import_library(local_path(body().get('path'), '晶粒响应库 library.npz ')))
+
+    @bp.post(PREFIX + '/setup/import-review')
+    def setup_import():
+        data = body()
+        return no_store(service.setup.start(local_path(data.get('path'), '论文审查目录 review '), bool(data.get('check', True))))
+
+    @bp.get(PREFIX + '/setup')
+    def setup_status():
+        return no_store(service.setup.status())
 
     @bp.get(PREFIX + '/holdout')
     def holdout():

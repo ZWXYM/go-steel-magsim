@@ -201,6 +201,7 @@ class CodesignMotor:
         out['library_materials'] = list(spec['library_materials'])
         out['fills'] = list(spec['fills'])
         out.update(template_path=str(t), template_available=t.is_file(),
+                   template_source=self._machine_config().get(machine, {}).get('source'),
                    aedt_python_available=self.aedt_python().is_file())
         if spec.get('inserts'):
             out['inserts_available'] = (self.project / spec['inserts']).is_file()

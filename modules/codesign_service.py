@@ -18,9 +18,10 @@ import threading
 from pathlib import Path
 
 from modules.codesign_design import DesignStudies, texture_line
-from modules.codesign_materials import TextureEvaluator, TextureMaterials, parse_texture
+from modules.codesign_materials import INPUT_LIMITS, TextureEvaluator, TextureMaterials, parse_texture
 from modules.codesign_model import GRADES, PARAM_NAMES, ReferenceSet, nested_holdout, reference_root
 from modules.codesign_motor import CodesignMotor
+from modules.codesign_setup import SetupJob, review_candidates
 from modules.codesign_store import RecordStore, read_json, sha256_file, utc_now, write_json_atomic
 from modules.codesign_surrogate import DEFAULT_TRAINING, SUPPORT_MAX, validate_training_config
 
@@ -42,6 +43,7 @@ class CodesignService:
         self._library = self._surrogate = None
         self._library_key = self._surrogate_key = None
         self.trainings = {}
+        self.setup = SetupJob(self)
         if os.environ.get('MAGSIM_AUTO_RESUME_QUEUE', '1') == '1' and os.environ.get('MAGSIM_CPU_ONLY') != '1':
             if self.motor.queue_status()['queued']:
                 self.motor.start_queue()
@@ -273,4 +275,6 @@ class CodesignService:
                                      for s in {(c.get('state') or {}).get('status') for c in cases}},
                     studies=len(self.studies.store.ids()), machines=self.motor.machines(),
                     queue=self.motor.queue_status(), engines=self.evaluator().engines,
-                    texture_line=texture_line(self.reference), storage=str(self.base))
+                    texture_line=texture_line(self.reference), storage=str(self.base),
+                    review_folders=review_candidates(self.root, self.config().get('review_folder')),
+                    setup=self.setup.status(), texture_limits=INPUT_LIMITS)

@@ -370,6 +370,7 @@ modules/codesign_routes.py -text
 modules/codesign_service.py -text
 modules/codesign_store.py -text
 modules/codesign_surrogate.py -text
+modules/codesign_setup.py -text
 tools/codesign_motor_worker.py -text
 tools/codesign_train_worker.py -text
 tools/import_codesign_data.py -text

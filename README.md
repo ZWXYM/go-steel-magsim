@@ -1,6 +1,28 @@
 # GO-Steel MagSim — 取向硅钢微磁仿真与材料校准
 
-新增[织构—电机协同设计](docs/codesign_platform.md)（网页 `/codesign`）：织构参数经晶粒响应库、关联模型和 XGBoost 快速预测得到 RD/TD B–H 曲线，生成插片材料，在算例一、算例二上求解或导入论文已有 Maxwell 结果，按筛选评分给出可信织构范围与推荐织构。论文数据一次导入：`tools/import_codesign_data.py --review <review 目录>`。
+## 织构—电机协同设计（网页 `/codesign`）
+
+从织构参数出发，得到取向硅钢轧向 / 横向 B–H 曲线，生成电机插片材料，在两个电机算例上求解（或导入论文已有 Maxwell 结果），按筛选评分给出**可信织构范围**和**推荐织构**，再用推荐织构做电机验证。完整说明见 [协同设计平台使用说明](docs/codesign_platform.md)，平台内也可从页面右上角“使用说明”打开。
+
+```
+织构 (q, θ0, s, Si) → 晶粒响应库 + 关联模型 ／ XGBoost → RD/TD B–H 曲线 → 插片材料
+   → 电机算例一（Motor-CAD 4p18s）、算例二（SynRRotor）→ 筛选评分 → 可信范围与推荐织构
+```
+
+**快速开始**
+
+1. 双击 `start_system.cmd`，进入“织构—电机协同设计”（`http://127.0.0.1:5001/codesign`，端口以启动窗口为准）。
+2. 左侧 **1 数据与模型** → 填论文审查目录（通常已自动填好）→ **开始导入**。一次导入晶粒响应库、论文 XGBoost 模型、算例二模板和全部已求解 Maxwell 算例；源文件只读，可重复执行。命令行等价操作：`..\.runtime\magsim\Scripts\python -X utf8 tools\import_codesign_data.py --review <review 目录>`。
+3. **2 织构设计**：点预设或输入参数 → 计算 B–H 曲线 → 保存材料 → “用它新建电机算例 →”。
+4. **3 可信范围**：一键沿牌号趋势线扫描，查看可信 q 范围，勾选织构批量保存为材料并建算例。
+5. **4 电机仿真**：选电机、插片和电流，一次可为多个材料建算例并直接提交；求解在后台串行排队，每个算例单独打开一个新的 AEDT，不影响已打开的窗口。算例列表可筛选、分页、查看逐周期指标和转矩波形。
+6. **5 评分推荐**：工况、基准和候选自动选好 → 运行评分 → 得到推荐织构与最近真实牌号 → “保存为材料并新建电机验证算例 →”。
+
+**页面设计要点**：总览页显示五步流程的进度和下一步；每步结果一键带入下一步；右上角实时显示后台求解与导入状态；每步有独立地址（如 `/codesign#motor`）；常用输入自动记忆；参数越界即时标红。
+
+**结果与可复现性**：用论文数据复现图 4.16（T0 = 1.84067 N·m、rms0 = 8.5135%、1σ = 3.923，推荐 X3、最近牌号 B27R090），算例二 AEDT 重算与论文差值在 1e-6 量级。饱和磁极化上限 1.960 T（Ms = 1.56×10⁶ A/m）。所有记录冻结为带 SHA-256 的清单。
+
+**主要文件**：`modules/codesign_*.py`（模型、材料、电机、评分、导入、路由）、`tools/codesign_motor_worker.py`（AEDT 求解进程）、`tools/import_codesign_data.py`、`templates/codesign.html`、`static/js/codesign.js`。测试：`python -m unittest tests.test_codesign`、`node tests/test_codesign_ui.js`。
 
 保存转矩可并列查看算术均值、时间积分均值、工况功率和原周期判据。公开的新检出可直接复算原生质量审计。 [转矩统计与复算入口](docs/verified_torque_windows_20261202.md)
 

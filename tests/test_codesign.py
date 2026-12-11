@@ -365,6 +365,45 @@ class RouteTests(Synthetic):
         self.assertEqual(c.post('/api/workbench/codesign/surrogates/train', json={}).status_code, 423)
         self.assertEqual(c.post('/api/workbench/codesign/cases/tcase_000000000000/submit', json={}).status_code, 423)
 
+    def test_one_step_review_import_is_repeatable(self):
+        review = self.dir / 'review'
+        (review / '补算' / 'A1_晶粒响应库').mkdir(parents=True)
+        shutil.copyfile(self.lib_path, review / '补算' / 'A1_晶粒响应库' / 'library.npz')
+        (review / 'maxwell_runs' / 'motor2').mkdir(parents=True)
+        fake_aedt(review / 'maxwell_runs' / 'motor2' / 'M2_SynRRotor_probe.aedt', 'vacuum', [(0, 0), (100, 1.0)])
+        d = review / 'maxwell_runs' / 'cases' / 'M2L_x1_vac'
+        t = np.arange(271) * (1000 / 60) / 90
+        write_torque(d / 'reports' / 'Torque Plots.csv', t, 2.5 + 0.1 * np.sin(2 * np.pi * 6 * t / (1000 / 60)))
+        (d / 'run.log').write_text('2026-12-10T09:56:53 args ' + json.dumps(dict(fill='vacuum', ipeak='4.9707A', phase='-35deg', steps=90, cycles=3)) + '\n', encoding='utf-8')
+        c = self.client(cpu_only=True)
+        self.assertEqual(c.post('/api/workbench/codesign/setup/import-review', json={'path': str(self.dir / 'nothing')}).status_code, 400)
+
+        def run():
+            r = c.post('/api/workbench/codesign/setup/import-review', json={'path': str(review)})
+            self.assertEqual(r.status_code, 200, r.get_json())
+            for _ in range(600):
+                st = c.get('/api/workbench/codesign/setup').get_json()
+                if st['status'] != 'running':
+                    return st
+                time.sleep(0.05)
+            self.fail('import did not finish')
+
+        st = run()
+        self.assertEqual(st['status'], 'done', st)
+        rows = {r['item']: r for r in st['rows']}
+        self.assertEqual(rows['library']['status'], 'imported')
+        self.assertEqual(rows['surrogate']['status'], 'missing')
+        self.assertEqual(rows['case2_template']['status'], 'imported')
+        self.assertEqual(rows['cases']['imported'], 1)
+        s = c.get('/api/workbench/codesign/status').get_json()
+        self.assertTrue(s['library']['available'])
+        self.assertEqual(s['cases'], 1)
+        self.assertEqual(s['review_folders'][0], str(review))
+        self.assertEqual(s['texture_limits']['q'], [0.0, 1.0])
+        rows = {r['item']: r for r in run()['rows']}
+        self.assertEqual([rows[k]['status'] for k in ('library', 'case2_template', 'cases')], ['exists', 'exists', 'exists'])
+        self.assertEqual(rows['cases']['existing'], 1)
+
     def test_new_work_paths_are_guarded_against_stale_source(self):
         from modules.runtime_source_guard import starts_new_work
         self.assertTrue(starts_new_work('/api/workbench/codesign/cases/tcase_0123456789ab/submit'))
