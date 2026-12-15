@@ -71,6 +71,15 @@ def aedt_bh(H, B):
     return a
 
 
+def straight_start(table):
+    """B-H table for the motor solve: the points below the field of maximum B/H are dropped, so the curve leaves
+    the origin as a straight line and the permeability never rises with H. Catalogue and model curves are
+    S-shaped below about 20 A/m, which makes the Newton iteration of Maxwell oscillate. Higher fields are unchanged."""
+    t = [tuple(p) for p in table]
+    k = max(range(1, len(t)), key=lambda i: t[i][1] / t[i][0])
+    return [t[0]] + t[k:]
+
+
 def bh_csv_text(table):
     out = io.StringIO()
     out.write('H_A_per_m,B_T\n')
@@ -201,7 +210,7 @@ class TextureMaterials:
                         engine=engine, engine_identity=evaluator_identity(evaluator, engine),
                         thickness_mm=thickness_mm, saturation_polarization_cap_T=J_CAP,
                         aedt_curve_rule='start (0,0); strictly increasing; dB/dH >= 1.0001 mu0',
-                        motor_curve_semantics='电机算例使用 RD 曲线作各向同性插片材料（与论文算例二一致）；不含铁损模型',
+                        motor_curve_semantics='电机算例可只用轧向曲线（各向同性），也可同时用轧向和横向曲线（各向异性，轧向沿插片长边）；不含铁损模型',
                         amat_content='RD/TD 各向异性非线性 B-H（component1=RD, component2=TD, ND μr=1000），不含铁损系数',
                         **{k: ev[k] for k in ('texture', 'support_distance', 'in_support', 'B800_RD_T', 'B800_TD_T',
                                               'in_verified_B800', 'trusted', 'nearest_grade', 'nearest_grade_distance')})

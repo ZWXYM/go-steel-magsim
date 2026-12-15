@@ -20,14 +20,19 @@ import numpy as np
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
-from modules.codesign_design import W_RIPPLE, run_study, score, texture_line  # noqa: E402
+from modules.codesign_compare import Comparisons  # noqa: E402
+from modules.codesign_design import run_study, texture_line  # noqa: E402
 from modules.codesign_equilibrium import MU0  # noqa: E402
 from modules.codesign_library import GrainLibrary, build_library  # noqa: E402
-from modules.codesign_materials import TextureEvaluator, TextureMaterials, aedt_bh, parse_texture  # noqa: E402
+from modules.codesign_materials import (TextureEvaluator, TextureMaterials, aedt_bh, parse_texture,  # noqa: E402
+                                        straight_start)
 from modules.codesign_metrics import case_metrics, cycle_metrics, loss_cycles  # noqa: E402
 from modules.codesign_model import GRADES, CorrelationModel, ReferenceSet, guard_B  # noqa: E402
 from modules.codesign_motor import (CodesignMotor, b800_of, read_aedt_material_bh,  # noqa: E402
-                                    read_aedt_object_material, valid_cycles)
+                                    read_aedt_object_material, read_bh, valid_cycles)
+from modules.codesign_objective import (MOTOR_REF_PCT, improvements, material_weights, motor_weights,  # noqa: E402
+                                        objective, relation, round3)
+from modules.codesign_pareto import recommend  # noqa: E402
 
 FAKE_WORKER = '''
 import json, math, sys
@@ -115,6 +120,8 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(rows[1]['outliers'], 1)
         self.assertEqual([c['cycle'] for c in valid_cycles(rows)], [1])
         self.assertEqual([c['cycle'] for c in valid_cycles(rows, 'last')], [])
+        peaky = [dict(cycle=k, outliers=6, T_avg=0.63, rms_pct=16.3) for k in (1, 2, 3)]  # periodic: not a failed step
+        self.assertEqual([c['cycle'] for c in valid_cycles(peaky, 'last')], [3])
 
     def test_core_loss_cycle_excludes_time_zero_placeholder(self):
         t = np.arange(91) * 10.0 / 90
@@ -215,7 +222,15 @@ class MaterialCaseStudyTests(Synthetic):
         self.assertEqual(c['config']['phase'], '-35deg')
         self.assertEqual(c['state']['status'], 'prepared')
         folder = motor.cases.path(c['id'])
-        self.assertEqual((folder / 'insert_bh.csv').read_bytes(), mats.store.file(m['id'], 'bh_RD.csv').read_bytes())
+        rd = read_bh(mats.store.file(m['id'], 'bh_RD.csv'))
+        pts = read_bh(folder / 'insert_bh.csv')
+        mu = [b / h for h, b in pts[1:]]
+        self.assertEqual(mu, sorted(mu, reverse=True))              # straight start: permeability never rises
+        self.assertEqual([p for p in rd if p[0] >= pts[1][0]], pts[1:])  # unchanged above it
+        self.assertFalse((folder / 'insert_bh_TD.csv').exists())
+        two = motor.prepare(dict(machine='case2', name='c2two', fill=dict(kind='curve2', material_id=m['id'])))
+        self.assertTrue((motor.cases.path(two['id']) / 'insert_bh_TD.csv').is_file())
+        self.assertIn('insert_bh_TD.csv', two['files'])
         self.assertTrue((folder / 'inserts.json').is_file())
         tpl.write_text('changed', encoding='utf-8')
         self.assertEqual((folder / 'model.aedt').read_text(encoding='utf-8'), '$begin x\n$end x\n')
@@ -297,12 +312,14 @@ class MaterialCaseStudyTests(Synthetic):
         res = run_study(motor, ev, dict(baseline=[b['id'] for b in base], candidates=[c['id'] for c in cands],
                                         textures=texture_line(self.reference), engine='generator'))
         rms0 = 100 * 0.22 / math.sqrt(2) / 1.84
-        self.assertAlmostEqual(res['baseline']['T0'], 1.84, places=9)
-        self.assertAlmostEqual(res['baseline']['rms0'], rms0, places=6)
+        self.assertAlmostEqual(res['baseline']['T_avg'], 1.84, places=9)
+        self.assertAlmostEqual(res['baseline']['rms_pct'], rms0, places=6)
         g1 = res['candidates'][0]
-        g, r, s = score(1.87, 100 * 0.17 / math.sqrt(2) / 1.87, 1.84, rms0)
-        self.assertAlmostEqual(g1['S'], s, places=6)
-        self.assertAlmostEqual(s, W_RIPPLE * r + (1 - W_RIPPLE) * g, places=9)
+        self.assertAlmostEqual(g1['delta']['T_avg'], 100 * (1.87 / 1.84 - 1), places=6)
+        self.assertAlmostEqual(g1['delta']['rms_pct'], 100 * (1 - 0.17 / 1.87 / (0.22 / 1.84)), places=6)
+        self.assertAlmostEqual(g1['delta']['slot2'], 100 * (1 - 0.17 / 0.22), places=6)
+        self.assertAlmostEqual(g1['F']['balanced'], sum(g1['delta'][k] / MOTOR_REF_PCT[k] for k in MOTOR_REF_PCT) / 4, places=9)
+        self.assertTrue(g1['F_min']['balanced'] <= g1['F']['balanced'] <= g1['F_max']['balanced'])
         self.assertEqual(len(res['basis_case_ids']), 3)  # non-oriented M350 (B800 < 1.7 T) is not a basis
         self.assertEqual(res['trusted_range']['B800_RD_T'], [1.82, 1.98])
         self.assertEqual(len(res['hypothetical']), 5)
@@ -314,6 +331,102 @@ class MaterialCaseStudyTests(Synthetic):
                                                         if x['trusted'] and x['passes']))
         with self.assertRaises(ValueError):
             run_study(motor, ev, dict(baseline=[cands[0]['id']], candidates=[cands[1]['id']]))
+        with self.assertRaises(ValueError):
+            run_study(motor, ev, dict(baseline=[base[0]['id']], candidates=[cands[1]['id']], focus=12))
+
+
+    def test_comparison_reuses_finished_cases_and_solves_only_the_missing_ones(self):
+        mats, motor = self.make_motor()
+        ev = TextureEvaluator(self.reference, self.library)
+        m = mats.create(ev, texture_line(self.reference)[2], 'GO_X3')
+        self.imported_case1(motor, 'nofill', 'vacuum', None, 1.84, 0.22)
+        self.imported_case1(motor, 'nofill_rep', 'vacuum', None, 1.84, 0.22)
+        self.imported_case1(motor, 'no', 'M350-50A_20C', [(0, 0), (100, 1.0), (800, 1.45), (10000, 1.7)], 1.86, 0.18)
+        tpl = self.dir / 'tpl.aedt'
+        tpl.write_text('$begin x\n$end x\n', encoding='utf-8')
+        motor.set_template('case1', tpl)
+        comp = Comparisons(self.dir / 'cmp', motor)
+        ask = dict(kind='four_groups', machine='case1', loads=['5A'], material_id=m['id'])
+        plan = comp.plan(ask)
+        self.assertEqual([i['status'] for i in plan['items']], ['reuse', 'reuse', 'new', 'new'])
+        self.assertEqual(len(plan['items'][0]['case_ids']), 2)
+        self.assertEqual(plan['n_new'], 2)
+        self.assertGreater(plan['items'][3]['hours'], plan['items'][2]['hours'])
+        self.assertEqual(len(motor.cases.ids()), 3)                 # planning creates nothing
+        fake = self.dir / 'fake_worker.py'
+        fake.write_text(FAKE_WORKER, encoding='utf-8')
+        with patch.object(CodesignMotor, 'aedt_python', return_value=Path(sys.executable)), \
+                patch.object(CodesignMotor, '_worker_cmd', lambda self, folder: [sys.executable, str(fake), str(folder)]):
+            for wrong in (None, 0, 3):
+                with self.assertRaises(ValueError):
+                    comp.create(dict(ask, confirm_new=wrong))
+            self.assertEqual(len(motor.cases.ids()), 3)
+            v = comp.create(dict(ask, confirm_new=2))
+            for _ in range(400):
+                v = comp.get(v['id'])
+                if v['done']:
+                    break
+                time.sleep(0.05)
+        self.assertTrue(v['done'], v)
+        kinds = [motor.case(r['case_ids'][0])['config']['fill']['kind'] for r in v['rows']]
+        self.assertEqual(kinds, ['vacuum', 'keep', 'curve', 'curve2'])
+        self.assertNotIn('F', v['rows'][0])
+        self.assertEqual(v['rows'][0]['n_cycles'], 6)               # both repeats are pooled
+        self.assertAlmostEqual(v['rows'][1]['delta']['T_avg'], 100 * (1.86 / 1.84 - 1), places=6)
+        again = comp.plan(ask)
+        self.assertEqual((again['n_new'], again['hours']), (0, 0))
+        with self.assertRaises(ValueError):
+            comp.plan(dict(kind='grades', machine='case1', loads=['5A']))
+        with self.assertRaises(ValueError):
+            comp.plan(dict(ask, loads=['5A', '']))                  # the same current twice
+
+
+class ObjectiveTests(unittest.TestCase):
+    def test_weights_objective_and_relation(self):
+        for w in list(motor_weights().values()) + list(material_weights().values()):
+            self.assertAlmostEqual(sum(w.values()), 1)
+        self.assertAlmostEqual(motor_weights()['torque']['T_avg'], 0.5)
+        self.assertAlmostEqual(motor_weights()['slot']['slot1'], 0.375)
+        self.assertAlmostEqual(material_weights()['permeability']['B800_RD'], 0.6)
+        base = dict(T_avg=2.0, rms_pct=10.0, slot1=0.2, slot2=0.1)
+        d = improvements(dict(T_avg=2.02, rms_pct=9.0, slot1=0.1, slot2=0.11), base)
+        for k, v in dict(T_avg=1, rms_pct=10, slot1=50, slot2=-10).items():
+            self.assertAlmostEqual(d[k], v)
+        self.assertEqual(relation(d), 'trade_off')
+        self.assertEqual(relation(improvements(base, base)), 'trade_off')
+        self.assertAlmostEqual(objective(MOTOR_REF_PCT, motor_weights()['ripple']), 1)
+        self.assertEqual(round3(1.23456), 1.235)
+
+    def test_straight_start_keeps_higher_fields(self):
+        t = [(0, 0), (1, 0.001), (10, 0.5), (20, 1.2), (100, 1.5)]
+        self.assertEqual(straight_start(t), [(0, 0), (20, 1.2), (100, 1.5)])
+
+    def test_texture_range_and_front(self):
+        reference = ReferenceSet.load(PROJECT)
+
+        class Toy:
+            H, sha256 = reference.H, 'toy'
+
+            def predict(self, X):
+                from modules.codesign_surrogate import support_distance
+                X = np.atleast_2d(X)
+                P = [reference.params[g] for g in GRADES]
+                rd = 1.5 + 0.5 * X[:, 0]
+                td = rd - 0.3 * (1 - 0.8 * X[:, 0]) - 0.1
+                return np.stack([np.repeat(v[:, None], len(self.H), 1) for v in (rd, td)], 1), [support_distance(x, P) for x in X]
+
+        ev = TextureEvaluator(reference, None, Toy())
+        r = recommend(ev, dict(n_samples=300, population=20, generations=5))
+        by = {x['preference']: x for x in r['ranges']}
+        self.assertEqual(set(by), {'balanced', 'permeability', 'directional', 'credible'})
+        self.assertGreater(by['permeability']['q'][0], by['directional']['q'][1])
+        self.assertTrue(all(x['n'] >= 15 and x['support_distance_max'] <= 0.2 for x in r['ranges']))
+        self.assertTrue(r['front'] and all(p['support_distance'] <= 0.2 + 1e-9 for p in r['front']))
+        for bad in (dict(focus=0), dict(n_samples=10), dict(generations=1.5)):
+            with self.assertRaises(ValueError):
+                recommend(ev, bad)
+        with self.assertRaises(ValueError):
+            recommend(ev, dict(engine='generator'))
 
 
 class ReferenceRootTests(unittest.TestCase):
@@ -364,6 +477,10 @@ class RouteTests(Synthetic):
         self.assertEqual(c.post('/api/workbench/codesign/evaluate', json={'texture': [0.88, 3.8, 5.8, 3.1]}).status_code, 200)
         self.assertEqual(c.post('/api/workbench/codesign/surrogates/train', json={}).status_code, 423)
         self.assertEqual(c.post('/api/workbench/codesign/cases/tcase_000000000000/submit', json={}).status_code, 423)
+        self.assertEqual(c.post('/api/workbench/codesign/compare', json={}).status_code, 423)
+        self.assertEqual(c.post('/api/workbench/codesign/compare/plan', json={}).status_code, 400)
+        r = c.post('/api/workbench/codesign/ranges', json={})
+        self.assertEqual((r.status_code, '快速预测器' in r.get_json()['error']), (400, True))
 
     def test_one_step_review_import_is_repeatable(self):
         review = self.dir / 'review'
@@ -408,6 +525,8 @@ class RouteTests(Synthetic):
         from modules.runtime_source_guard import starts_new_work
         self.assertTrue(starts_new_work('/api/workbench/codesign/cases/tcase_0123456789ab/submit'))
         self.assertTrue(starts_new_work('/api/workbench/codesign/surrogates/train'))
+        self.assertTrue(starts_new_work('/api/workbench/codesign/compare'))
+        self.assertFalse(starts_new_work('/api/workbench/codesign/compare/plan'))
         self.assertFalse(starts_new_work('/api/workbench/codesign/evaluate'))
 
 
@@ -421,7 +540,7 @@ class ThesisDataTests(unittest.TestCase):
         self.assertAlmostEqual(res['summary']['max_abs_B800_error_T'], 0.01623, places=4)
 
     @unittest.skipUnless(os.environ.get('MAGSIM_CODESIGN_CASES'), 'set MAGSIM_CODESIGN_CASES to maxwell_runs/cases')
-    def test_figure_4_16_baseline_and_recommendation(self):
+    def test_objective_values_and_recommendation_of_chapter_4(self):
         cases = Path(os.environ['MAGSIM_CODESIGN_CASES'])
         with tempfile.TemporaryDirectory() as d:
             mats = TextureMaterials(Path(d) / 'm')
@@ -436,11 +555,39 @@ class ThesisDataTests(unittest.TestCase):
             res = run_study(motor, ev, dict(baseline=[ids['A5_nofill_s90_c3_smooth'], ids['A5_nofill_s90_c3_smooth_rep']],
                                             candidates=[i for n, i in ids.items() if 'nofill' not in n],
                                             textures=texture_line(ref), engine='generator'))
-            self.assertAlmostEqual(res['baseline']['T0'], 1.840670917961043, places=9)
-            self.assertAlmostEqual(res['baseline']['rms0'], 8.513503783474963, places=9)
-            self.assertAlmostEqual(res['hypothetical'][0]['S_sigma'], 3.9230498300607954, places=9)
+            self.assertAlmostEqual(res['baseline']['T_avg'], 1.840670917961043, places=9)
+            self.assertAlmostEqual(res['baseline']['rms_pct'], 8.513503783474963, places=9)
+            F = {r['name']: r['F']['balanced'] for r in res['candidates'] + res['hypothetical']}
+            for name, v in dict(A6_23zdkh75_s90_c3_smooth=0.940, A6_23zdkh80_s90_c3_smooth=0.550, A6_23zh90_s90_c3_smooth_try2=0.597,
+                                A6_27zdkh85_s90_c3_smooth=0.742, X1=0.718, X2=0.702, X3=0.687, X4=0.679, X5=0.679).items():
+                self.assertAlmostEqual(F[name], v, delta=0.0015, msg=name)
+            self.assertAlmostEqual(res['hypothetical'][0]['F_sigma']['balanced'], 0.168, delta=0.0015)
+            self.assertTrue(res['decision']['fill'])
             self.assertEqual(res['recommendation']['most_trusted'], 'X3')
             self.assertEqual(res['inherit']['nearest_reference_grade'], 'B27R090')
+
+
+    @unittest.skipUnless(os.environ.get('MAGSIM_CODESIGN_CASES'), 'set MAGSIM_CODESIGN_CASES to maxwell_runs/cases')
+    def test_table_4_9_objective_of_both_motors(self):
+        cases = Path(os.environ['MAGSIM_CODESIGN_CASES'])
+        table = {('case1', 5): (0.743, 0.670, 0.829, 0.734), ('case1', 15): (0.234, 0.136, 0.244, 0.300),
+                 ('case1', 20): (0.280, 0.218, 0.228, 0.366), ('case2', 2.4854): (-0.053, -0.066, -0.051, -0.044),
+                 ('case2', 4.9707): (-0.195, -0.256, -0.198, -0.148), ('case2', 7.4561): (-0.224, -0.328, -0.266, -0.114),
+                 ('case2', 9.9414): (-0.315, -0.437, -0.378, -0.177)}
+        with tempfile.TemporaryDirectory() as d:
+            motor = CodesignMotor(d, Path(d) / 'motor', PROJECT, TextureMaterials(Path(d) / 'm'))
+            for p in sorted(cases.iterdir()):
+                if p.name.startswith(('A4_m6_s90', 'A5_nofill_s90', 'L15_', 'L20_', 'M2L_x')) and (p / 'reports/Torque Plots.csv').is_file():
+                    motor.import_existing(p)
+            comp = Comparisons(Path(d) / 'cmp', motor)
+            for machine in ('case1', 'case2'):
+                loads = [f'{a}A' for m, a in table if m == machine]
+                v = comp.create(dict(kind='grades', machine=machine, loads=loads, library=['AK Steel - M-6 Carlite'], confirm_new=0))
+                rows = {r['load_A']: r for r in v['rows'] if 'F' in r}
+                for (m, a), want in table.items():
+                    if m == machine:
+                        for got, w in zip(rows[a]['F'].values(), want):
+                            self.assertAlmostEqual(got, w, delta=0.0006, msg=f'{m} {a} A')
 
 
 if __name__ == '__main__':

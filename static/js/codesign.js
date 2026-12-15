@@ -1,21 +1,25 @@
 // Texture/motor co-design page. Plain DOM, no external libraries.
-// Layout: a guided five-step workflow (data → texture → trusted range → motor → scoring); every step hands its
+// Layout: a guided five-step workflow (data → texture → texture range → motor → objective F); every step hands its
+// Shown numbers carry at most three decimals; B errors are given in mT.
 // result to the next one (save material → new case with it; finished cases → study; recommendation → material → case).
 (function () {
   'use strict';
   const API = '/api/workbench/codesign/';
   const $ = id => document.getElementById(id);
   const esc = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-  const f = (v, d = 4) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
+  const f = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
   const COLORS = ['#1f4e79', '#c0504d', '#4f8f3a', '#8064a2', '#d18a00', '#2c9fa6', '#7f7f7f'];
   const TABS = ['home', 'data', 'texture', 'scan', 'motor', 'design'];
   const STATUS = {prepared: '已准备', queued: '排队中', running: '求解中', completed: '完成', failed: '失败', interrupted: '中断', imported: '论文结果', validated: '已校验'};
   const STATUS_PILL = {completed: 'ok', imported: 'ok', validated: 'ok', failed: 'bad', interrupted: 'bad', running: 'run', queued: 'run', prepared: 'warn'};
-  const FILLS = {keep: '保持模板材料（M-6）', vacuum: '不填充（基准）', library: 'AEDT 库材料', curve: '织构材料（曲线）'};
+  const FILLS = {keep: '保持模板材料（M-6）', vacuum: '不填充（基准）', library: 'AEDT 库材料', curve: '织构材料（只用轧向曲线）', curve2: '织构材料（轧向和横向曲线）'};
+  const PREFS = {balanced: '均衡', torque: '高转矩优先', ripple: '低脉动优先', slot: '低槽谐波优先'};
+  const METRICS = {T_avg: '平均转矩', rms_pct: '均方根脉动', slot1: '一阶槽谐波', slot2: '二阶槽谐波'};
+  const RELATION = {fill_dominates: '填充占优', nofill_dominates: '不填充占优', trade_off: '互不支配'};
   const MACHINE = {case1: '算例一', case2: '算例二'};
   const PAGE = 30;
   const S = {status: null, materials: [], cases: [], studies: [], scan: null, lastEval: null, tab: 'home',
-    selCases: new Set(), scanSel: new Set(), page: 0, pendingMaterials: null, pendingCases: null, gradeCurves: {}, timer: null};
+    selCases: new Set(), scanSel: new Set(), page: 0, pendingMaterials: null, pendingCases: null, gradeCurves: {}, timer: null, plan: null, compare: null};
 
   // ---------- helpers ----------
   async function api(path, body) {
@@ -47,6 +51,9 @@
     if (items.some(i => i[0] === cur)) sel.value = cur; else if (items.length) sel.value = items[0][0];
   }
   const each = (root, sel, fn) => { if (root && root.querySelectorAll) root.querySelectorAll(sel).forEach(fn); };
+  const mT = (v, d = 2) => (v === null || v === undefined) ? '—' : f(v * 1000, d) + ' mT';
+  const signed = (v, d = 2) => (v === null || v === undefined) ? '—' : (v > 0 ? '+' : '') + f(v, d);
+  const r2 = v => v >= 0.9995 ? '> 0.999' : f(v, 3);
   const num = (v, d) => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return Number.isFinite(x) ? x : d; };
   const tag = x => String(Math.round(x * 100)).padStart(3, '0');
 
@@ -101,10 +108,10 @@
         if (err) s += `<line x1="${X(q[0])}" x2="${X(q[0])}" y1="${Y(q[1] - err)}" y2="${Y(q[1] + err)}" stroke="${c}"/>`;
         const lab = (se.labels || [])[q[2]] || '';
         s += `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${se.r || 4}" fill="${se.hollow ? '#fff' : c}" stroke="${c}" stroke-width="1.5"><title>${esc(lab)}</title></circle>`;
-        if (se.tags && lab) s += `<text x="${X(q[0]) + 6}" y="${Y(q[1]) - 6}" font-size="11" fill="${c}">${esc(lab)}</text>`;
+        if (se.tags && lab) s += `<text x="${X(q[0]) + 6}" y="${Y(q[1]) - 6}" font-size="11" fill="${c}" stroke="#fff" stroke-width="3" paint-order="stroke"${X(q[0]) > W - 80 ? ' text-anchor="end" dx="-12"' : ''}>${esc(lab)}</text>`;
       });
       else s += `<polyline fill="none" stroke="${c}" stroke-width="${se.width || 1.8}" ${se.dash ? 'stroke-dasharray="5 4"' : ''} points="${p.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}"/>`;
-      if (se.name) { s += `<text x="${lx}" y="${T - 8}" font-size="12" fill="${c}">■ ${esc(se.name)}</text>`; lx += 16 + 8 * String(se.name).length + 20; }
+      if (se.name) { s += `<text x="${lx}" y="${T - 8}" font-size="12" fill="${c}">■ ${esc(se.name)}</text>`; lx += 36 + [...String(se.name)].reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 12.5 : 7), 0); }
     });
     svg.innerHTML = s;
   }
@@ -118,7 +125,8 @@
     if (push !== false) { try { if (window.history && window.location.hash !== '#' + tab) window.history.replaceState(null, '', '#' + tab); } catch (e) { /* ignore */ } }
     if (tab === 'data') { loadSurrogates(); }
     if (tab === 'texture') { loadMaterials(); }
-    if (tab === 'motor') { loadMaterials().then(renderMatPick); loadCases(); }
+    if (tab === 'scan') loadRanges();
+    if (tab === 'motor') { loadMaterials().then(renderMatPick); loadCases(); loadComparisons(); }
     if (tab === 'design') loadDesign();
     if (window.scrollTo) try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
   }
@@ -163,7 +171,7 @@
     const lib = s.library.available ? `已导入（${(s.library.info || {}).n_orientations || ''} 晶粒，SHA ${s.library.sha256.slice(0, 12)}）` : '<span class="warn">未导入</span>';
     $('homeData').innerHTML = `<dl class="kv"><dt>晶粒响应库</dt><dd>${lib}</dd><dt>计算方式</dt><dd>${s.engines.map(e => e === 'generator' ? '精确生成器' : 'XGBoost 快速预测').join('、') || '<span class="warn">无</span>'}</dd>
       <dt>快速预测器</dt><dd>${s.surrogates} 个${s.active_surrogate ? '（当前 ' + esc(s.active_surrogate) + '）' : ''}</dd><dt>织构材料</dt><dd>${s.materials} 个</dd>
-      <dt>电机算例</dt><dd>${s.cases} 个${Object.entries(s.cases_by_status || {}).map(([k, v]) => ` · ${STATUS[k] || k} ${v}`).join('')}</dd><dt>评分研究</dt><dd>${s.studies} 个</dd>
+      <dt>电机算例</dt><dd>${s.cases} 个${Object.entries(s.cases_by_status || {}).map(([k, v]) => ` · ${STATUS[k] || k} ${v}`).join('')}</dd><dt>设计研究</dt><dd>${s.studies} 个</dd>
       <dt>饱和上限</dt><dd>J ≤ 1.960 T（Ms = 1.56×10⁶ A/m）</dd><dt>存储目录</dt><dd><code>${esc(s.storage)}</code></dd></dl>`;
     $('storageInfo').innerHTML = `存储目录 <code>${esc(s.storage)}</code>；参考曲线 SHA ${esc((s.reference.reference_sha256 || '').slice(0, 12))}。`;
     $('libInfo').innerHTML = s.library.available ? `${pill('ok', '已导入')} ${(s.library.info || {}).n_orientations || ''} 晶粒 · SHA ${esc(s.library.sha256.slice(0, 12))}<br><span class="muted">来源 <code>${esc(s.library.source)}</code></span>` : `${pill('warn', '未导入')} 导入后才能用精确生成器、训练预测器和做留出检验。`;
@@ -186,12 +194,12 @@
         text: lib ? `晶粒库已导入；${sur ? 'XGBoost 预测器可用' : '<span class="warn">尚无快速预测器</span>'}；电机模板 ${tpl}/${s.machines.length}` : '先导入论文数据：晶粒响应库、XGBoost 预测器、模板和已求解算例。', action: lib ? '查看' : '导入论文数据'},
       {tab: 'texture', title: '织构设计', done: s.materials > 0, badge: s.materials ? s.materials + ' 个材料' : '',
         text: s.materials ? `已保存 ${s.materials} 个织构材料。` : '输入 q、θ0、s、Si，计算轧向/横向 B–H 曲线并保存为插片材料。', action: '设计织构'},
-      {tab: 'scan', title: '可信范围', done: !!S.scan, badge: S.scan ? `可信 ${S.scan.n_trusted}` : '',
-        text: S.scan ? `上次扫描 ${S.scan.n} 个织构，可信 ${S.scan.n_trusted} 个。` : '沿牌号趋势线或网格扫描，找出模型可信、电机结果可继承的织构范围。', action: '扫描'},
+      {tab: 'scan', title: '织构范围', done: s.ranges > 0, badge: s.ranges ? s.ranges + ' 份推荐' : '',
+        text: s.ranges ? `已保存 ${s.ranges} 份织构范围推荐。` : '按性能取向给出推荐的织构参数范围和帕累托前沿；也可扫描一批织构是否可信。', action: '推荐织构范围'},
       {tab: 'motor', title: '电机仿真', done: solved > 0, badge: q.running.length ? '求解中' : (q.queued.length ? `排队 ${q.queued.length}` : (s.cases ? s.cases + ' 个' : '')),
         text: `${s.cases} 个算例，已有结果 ${solved} 个${q.running.length ? '，<b>正在求解</b>' : ''}${q.queued.length ? `，排队 ${q.queued.length}` : ''}。`, action: '新建 / 查看算例'},
-      {tab: 'design', title: '评分推荐', done: s.studies > 0, badge: s.studies ? s.studies + ' 个研究' : '',
-        text: s.studies ? `已保存 ${s.studies} 个评分研究。` : '选择基准与候选算例，计算综合评分并给出可信织构推荐。', action: '评分与推荐'}];
+      {tab: 'design', title: '方案推荐', done: s.studies > 0, badge: s.studies ? s.studies + ' 个研究' : '',
+        text: s.studies ? `已保存 ${s.studies} 个设计研究。` : '选择基准与候选算例，计算目标函数 F，判断是否填充并给出推荐织构。', action: '评价与推荐'}];
     const firstOpen = steps.findIndex(x => !x.done);
     if (firstOpen >= 0) { steps[firstOpen].next = true; if (firstOpen === 0) steps[0].todo = true; }
     return steps;
@@ -201,7 +209,7 @@
     S.timer = setTimeout(async () => {
       const before = JSON.stringify((S.status || {}).queue || {});
       const s = await loadStatus();
-      if (s && S.tab === 'motor' && (JSON.stringify(s.queue) !== before || s.queue.running.length)) loadCases();
+      if (s && S.tab === 'motor' && (JSON.stringify(s.queue) !== before || s.queue.running.length)) { loadCases(); if (S.compare && !S.compare.done) openCompare(S.compare.id, false); }
       if (s && S.tab === 'data') loadSurrogates();
     }, ms);
   }
@@ -227,8 +235,8 @@
       if (!list.length) { $('surList').innerHTML = `${pill('warn', '没有预测器')} 用上方“一键导入”导入论文模型，或在下方训练。`; return; }
       $('surList').innerHTML = '<table><tr><th>编号</th><th>来源</th><th>测试 RMSE</th><th>与生成器核对</th><th></th></tr>' + list.map(m => {
         if (!m.kind) return `<tr><td>${m.id}</td><td colspan="3">${pill('run', '训练中')} ${esc((m.state || {}).status)}<pre>${esc((m.state || {}).progress_tail || '')}</pre></td><td></td></tr>`;
-        const t = m.summary ? `${f(m.summary.test_all.rmse16_T, 5)} T · R² ${f(m.summary.test_all.R2, 5)}` : '—';
-        const c = m.check_against_generator ? `${f(m.check_against_generator.rmse16_T, 5)} T（最大 ${f(m.check_against_generator.max_abs_T, 4)}）` : '—';
+        const t = m.summary ? `${mT(m.summary.test_all.rmse16_T)} · R² ${r2(m.summary.test_all.R2)}` : '—';
+        const c = m.check_against_generator ? `${mT(m.check_against_generator.rmse16_T)}（最大 ${mT(m.check_against_generator.max_abs_T)}）` : '—';
         return `<tr><td>${m.id}<br><span class="muted">${esc(m.name)}</span></td><td>${m.origin === 'trained' ? '平台训练' : '导入'}</td><td>${t}</td><td>${c}</td><td>${m.active ? pill('ok', '当前使用') : `<button class="sec" data-act="${m.id}">设为当前</button>`}</td></tr>`;
       }).join('') + '</table>';
       each($('surList'), 'button[data-act]', b => { b.onclick = () => guard('surMsg', async () => { await api('surrogates/' + b.dataset.act + '/activate', {}); msg('surMsg', '已切换', 'ok'); loadSurrogates(); loadStatus(); }); });
@@ -240,7 +248,7 @@
     msg('holdout', '计算中（约 1 分钟，结果会缓存）…', 'muted');
     const v = await api('holdout'); const s = v.summary;
     $('holdout').className = 'msg';
-    $('holdout').innerHTML = `平均 rmse16 <b>${f(s.mean_rmse16_T, 5)} T</b>（RD ${f(s.RD_mean_T, 5)}，TD ${f(s.TD_mean_T, 5)}），B800 最大误差 ${f(s.max_abs_B800_error_T, 4)} T<table><tr><th>留出牌号</th><th>方向</th><th>rmse16 T</th><th>ΔB800 T</th><th>λ</th></tr>` + v.rows.map(r => `<tr><td>${r.grade}</td><td>${r.direction}</td><td class="n">${f(r.rmse16_T, 5)}</td><td class="n">${f(r.B800_error_T, 4)}</td><td class="n">${r.ridge_lambda}</td></tr>`).join('') + '</table>';
+    $('holdout').innerHTML = `平均 rmse16 <b>${mT(s.mean_rmse16_T)}</b>（RD ${mT(s.RD_mean_T)}，TD ${mT(s.TD_mean_T)}），B800 最大误差 ${mT(s.max_abs_B800_error_T)}<table><tr><th>留出牌号</th><th>方向</th><th>rmse16 / mT</th><th>ΔB800 / mT</th><th>λ</th></tr>` + v.rows.map(r => `<tr><td>${r.grade}</td><td>${r.direction}</td><td class="n">${f(r.rmse16_T * 1000, 2)}</td><td class="n">${f(r.B800_error_T * 1000, 2)}</td><td class="n">${r.ridge_lambda}</td></tr>`).join('') + '</table>';
   });
   $('trStart').onclick = () => guard('surMsg', async () => {
     const cfg = {n_samples: +$('trN').value, n_jobs: +$('trJobs').value, whole_grade_holdout: $('trHold').value === '1'};
@@ -290,7 +298,7 @@
     if (!checkTexture()) { msg('tMsg', '参数超出允许范围（红框）', 'bad'); return; }
     await guard('tMsg', async () => {
       const v = await api('evaluate', {texture: texture(), engine: $('tEngine').value || undefined}); S.lastEval = v;
-      $('tResult').innerHTML = `<div class="${v.trusted ? 'good' : 'notice'}" style="margin-top:10px">轧向 B800 <b>${f(v.B800_RD_T, 4)} T</b> · 横向 B800 <b>${f(v.B800_TD_T, 4)} T</b> <span class="muted">（${v.engine === 'generator' ? '精确生成器' : 'XGBoost'}）</span><br>${trustHtml(v)}</div>`;
+      $('tResult').innerHTML = `<div class="${v.trusted ? 'good' : 'notice'}" style="margin-top:10px">轧向 B800 <b>${f(v.B800_RD_T)} T</b> · 横向 B800 <b>${f(v.B800_TD_T)} T</b> <span class="muted">（${v.engine === 'generator' ? '精确生成器' : 'XGBoost'}）</span><br>${trustHtml(v)}</div>`;
       const H = v.H_A_per_m.map(h => Math.max(h, 0.1));
       const series = [{name: '轧向 RD', x: H, y: v.B_T.RD, width: 2.2}, {name: '横向 TD', x: H, y: v.B_T.TD, width: 2.2}];
       if ($('tCompare').checked && S.status.reference.params[v.nearest_grade]) {
@@ -322,7 +330,7 @@
       $('matCount').textContent = S.materials.length ? `（${S.materials.length}）` : '';
       $('matList').innerHTML = !S.materials.length ? '还没有织构材料。计算出满意的曲线后点“保存材料”。' : '<table><tr><th>名称</th><th>q / θ0 / s / Si</th><th>B800 RD / TD (T)</th><th>可信</th><th>最近牌号</th><th>下载</th><th></th></tr>' + S.materials.map(m => {
         const t = m.texture;
-        return `<tr><td>${esc(m.name)}<br><span class="muted">${esc((m.created_utc || '').slice(0, 16).replace('T', ' '))} · ${m.engine === 'generator' ? '生成器' : 'XGBoost'}</span></td><td>${t.q} / ${t.theta0_deg} / ${t.s_deg} / ${t.Si_pct}</td><td class="n">${f(m.B800_RD_T)} / ${f(m.B800_TD_T)}</td><td>${m.trusted ? pill('ok', '可信') : pill('warn', '否')} <span class="muted">${f(m.support_distance, 3)}</span></td><td>${esc(m.nearest_grade)}</td><td>${['material.amat', 'bh_RD.csv', 'bh_TD.csv', 'curves.csv'].map(n => `<a href="${API}materials/${m.id}/files/${n}">${n.replace('.csv', '')}</a>`).join(' ')}</td><td style="white-space:nowrap"><button class="sec" data-load="${m.id}">载入参数</button> <button class="sec" data-case="${m.id}">建算例 →</button></td></tr>`;
+        return `<tr><td>${esc(m.name)}<br><span class="muted">${esc((m.created_utc || '').slice(0, 16).replace('T', ' '))} · ${m.engine === 'generator' ? '生成器' : 'XGBoost'}</span></td><td>${+f(t.q)} / ${+f(t.theta0_deg)} / ${+f(t.s_deg)} / ${+f(t.Si_pct)}</td><td class="n">${f(m.B800_RD_T)} / ${f(m.B800_TD_T)}</td><td>${m.trusted ? pill('ok', '可信') : pill('warn', '否')} <span class="muted">${f(m.support_distance, 3)}</span></td><td>${esc(m.nearest_grade)}</td><td>${['material.amat', 'bh_RD.csv', 'bh_TD.csv', 'curves.csv'].map(n => `<a href="${API}materials/${m.id}/files/${n}">${n.replace('.csv', '')}</a>`).join(' ')}</td><td style="white-space:nowrap"><button class="sec" data-load="${m.id}">载入参数</button> <button class="sec" data-case="${m.id}">建算例 →</button></td></tr>`;
       }).join('') + '</table>';
       each($('matList'), '[data-load]', b => { b.onclick = () => { const m = S.materials.find(x => x.id === b.dataset.load); setTexture(m.texture); show('texture'); evaluateTexture(); }; });
       each($('matList'), '[data-case]', b => { b.onclick = () => toMotor([b.dataset.case]); });
@@ -340,7 +348,7 @@
       const q0 = +$('scQ0').value, q1 = +$('scQ1').value, n = Math.max(2, Math.min(200, +$('scN').value)), si = +$('scSi').value;
       let body;
       if ($('scMode').value === 'line') {
-        const qs = Array.from({length: n}, (_, i) => +(q0 + (q1 - q0) * i / (n - 1)).toFixed(4));
+        const qs = Array.from({length: n}, (_, i) => +(q0 + (q1 - q0) * i / (n - 1)).toFixed(3));
         body = {textures: await api('texture-line?q=' + qs.join(',') + '&si=' + si)};
       } else {
         const [t0, t1, tn] = $('scT').value.split(',').map(Number);
@@ -368,7 +376,7 @@
       {name: '不可信', points: true, hollow: true, x: un.map(r => r.texture.q), y: un.map(r => r.B800_RD_T), color: '#b91c1c', labels: un.map(r => `q=${f(r.texture.q, 3)} θ0=${f(r.texture.theta0_deg, 2)} s=${f(r.texture.s_deg, 2)}`)},
     ], {xlabel: 'Goss 占比 q', ylabel: '轧向 B800 / T'});
     const shown = rows.map((r, i) => [r, i]).filter(([r]) => !$('scOnlyTrusted').checked || r.trusted).slice(0, 500);
-    $('scTable').innerHTML = '<table><tr><th></th><th>q</th><th>θ0</th><th>s</th><th>Si</th><th>支持距离</th><th>B800 RD</th><th>B800 TD</th><th>可信</th><th>最近牌号</th><th></th></tr>' + shown.map(([r, i]) => `<tr class="${S.scanSel.has(i) ? 'sel' : ''}"><td><input type="checkbox" data-sc="${i}" ${S.scanSel.has(i) ? 'checked' : ''}></td><td>${f(r.texture.q, 3)}</td><td>${f(r.texture.theta0_deg, 2)}</td><td>${f(r.texture.s_deg, 2)}</td><td>${r.texture.Si_pct}</td><td class="n">${f(r.support_distance, 3)}</td><td class="n">${f(r.B800_RD_T)}</td><td class="n">${f(r.B800_TD_T)}</td><td>${r.trusted ? pill('ok', '可信') : ''}</td><td>${esc(r.nearest_grade)}</td><td><button class="link" data-open="${i}">打开</button></td></tr>`).join('') + '</table>';
+    $('scTable').innerHTML = '<table><tr><th></th><th>q</th><th>θ0</th><th>s</th><th>Si</th><th>支持距离</th><th>B800 RD</th><th>B800 TD</th><th>可信</th><th>最近牌号</th><th></th></tr>' + shown.map(([r, i]) => `<tr class="${S.scanSel.has(i) ? 'sel' : ''}"><td><input type="checkbox" data-sc="${i}" ${S.scanSel.has(i) ? 'checked' : ''}></td><td>${f(r.texture.q, 3)}</td><td>${f(r.texture.theta0_deg, 2)}</td><td>${f(r.texture.s_deg, 2)}</td><td>${+f(r.texture.Si_pct)}</td><td class="n">${f(r.support_distance, 3)}</td><td class="n">${f(r.B800_RD_T)}</td><td class="n">${f(r.B800_TD_T)}</td><td>${r.trusted ? pill('ok', '可信') : ''}</td><td>${esc(r.nearest_grade)}</td><td><button class="link" data-open="${i}">打开</button></td></tr>`).join('') + '</table>';
     each($('scTable'), '[data-sc]', c => { c.onchange = () => { const i = +c.dataset.sc; if (c.checked) S.scanSel.add(i); else S.scanSel.delete(i); scanSelChanged(); }; });
     each($('scTable'), '[data-open]', b => { b.onclick = () => openTexture(rows[+b.dataset.open].texture); });
     scanSelChanged();
@@ -393,7 +401,7 @@
   function machineChanged() {
     const m = currentMachine(); if (!m) return;
     fillSelect($('cFill'), m.fills.map(k => [k, FILLS[k]]));
-    if (S.pendingMaterials && m.fills.includes('curve')) $('cFill').value = 'curve';
+    if (S.pendingMaterials && m.fills.includes('curve') && $('cFill').value !== 'curve2') $('cFill').value = 'curve';
     fillSelect($('cLib'), m.library_materials.map(x => [x, x]));
     $('cPhWrap').style.display = m.id === 'case2' ? '' : 'none';
     if (S.formMachine !== m.id) {  // machine defaults only when the machine changes (keeps what the user typed)
@@ -411,7 +419,7 @@
   function fillChanged() {
     const k = $('cFill').value;
     $('cLibWrap').style.display = k === 'library' ? '' : 'none';
-    $('cMatWrap').style.display = k === 'curve' ? '' : 'none';
+    $('cMatWrap').style.display = k === 'curve' || k === 'curve2' ? '' : 'none';
     renderPreview();
   }
   function renderMatPick() {
@@ -420,7 +428,7 @@
     box.innerHTML = S.materials.length ? S.materials.map(m => `<label><input type="checkbox" class="cMat" value="${m.id}" ${keep.has(m.id) ? 'checked' : ''}> ${esc(m.name)} <span class="muted">B800 ${f(m.B800_RD_T, 3)} T · ${esc(m.nearest_grade)}</span> ${m.trusted ? pill('ok', '可信') : ''}</label>`).join('') : '<span class="muted">还没有织构材料，请先在“织构设计”中保存。</span>';
     each(box, '.cMat', c => { c.onchange = renderPreview; });
     if (S.pendingMaterials) { S.pendingMaterials = null; }
-    renderPreview();
+    renderPreview(); renderComparePick();
   }
   $('cMatAll').onclick = () => { each($('cMatPick'), '.cMat', c => { c.checked = !!(S.materials.find(m => m.id === c.value) || {}).trusted; }); renderPreview(); };
   $('cMatNone').onclick = () => { each($('cMatPick'), '.cMat', c => { c.checked = false; }); renderPreview(); };
@@ -430,7 +438,7 @@
     const base = $('cName').value.trim();
     const prefix = (m.id === 'case1' ? 'M1' : 'M2');
     let items;
-    if (kind === 'curve') items = [...document.querySelectorAll('.cMat')].filter(x => x.checked).map(x => { const mat = S.materials.find(y => y.id === x.value) || {name: x.value}; return {fill: {kind, material_id: x.value}, label: mat.name}; });
+    if (kind === 'curve' || kind === 'curve2') items = [...document.querySelectorAll('.cMat')].filter(x => x.checked).map(x => { const mat = S.materials.find(y => y.id === x.value) || {name: x.value}; return {fill: {kind, material_id: x.value}, label: mat.name + (kind === 'curve2' ? '_RDTD' : '')}; });
     else if (kind === 'library') items = [{fill: {kind, name: $('cLib').value}, label: $('cLib').value.split(' ').filter(w => /\d/.test(w))[0] || 'lib'}];
     else items = [{fill: {kind}, label: kind === 'vacuum' ? 'vacuum' : 'keep'}];
     const taken = new Set(S.cases.map(c => c.name));
@@ -534,7 +542,7 @@
     const sel = S.cases.filter(c => S.selCases.has(c.id)), machines = new Set(sel.map(c => c.machine)), loads = new Set(sel.map(c => c.config.ipeak || ''));
     const ok = sel.length && machines.size === 1 && loads.size === 1;
     $('caseToDesign').disabled = !ok;
-    $('caseSel').textContent = !sel.length ? '勾选已完成的算例可直接做评分研究（同一电机、同一电流）。' : ok ? `已勾选 ${sel.length} 个（${MACHINE[[...machines][0]]}，${[...loads][0] || '模板电流'}）` : `已勾选 ${sel.length} 个，但电机或电流工况不一致`;
+    $('caseSel').textContent = !sel.length ? '勾选已完成的算例可直接做设计研究（同一电机、同一电流）。' : ok ? `已勾选 ${sel.length} 个（${MACHINE[[...machines][0]]}，${[...loads][0] || '模板电流'}）` : `已勾选 ${sel.length} 个，但电机或电流工况不一致`;
   }
   ['fMachine', 'fOrigin', 'fStatus'].forEach(id => { $(id).onchange = () => { S.page = 0; renderCases(); }; });
   if ($('fText').addEventListener) $('fText').addEventListener('input', () => { S.page = 0; renderCases(); });
@@ -586,13 +594,18 @@
     const p = S.pendingCases; S.pendingCases = null;
     const done = solvedFor($('dMachine').value).filter(c => (c.config.ipeak || '') === $('dLoad').value);
     const base = done.filter(c => c.config.fill.kind === 'vacuum'), cand = done.filter(c => c.config.fill.kind !== 'vacuum');
-    const pick = id => !p || p.ids.includes(id);
-    $('dBase').innerHTML = base.length ? base.map(c => `<label class="chk" style="display:flex"><input type="checkbox" class="dB" value="${c.id}" checked> ${esc(c.name)}</label>`).join('') : '<span class="warn">该工况没有不填充算例：请先在“电机仿真”中新建一个“不填充（基准）”算例。</span>';
+    // by default only cases solved with the same steps, cycles and B-H smoothing are compared with each other
+    const proto = c => [c.config.steps, c.config.cycles, c.config.smooth_bh ? 1 : 0].join('|');
+    const n = {}; cand.forEach(c => { if (base.some(b => proto(b) === proto(c))) n[proto(c)] = (n[proto(c)] || 0) + 1; });
+    const main = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    const setting = c => `${c.config.steps || '—'} 步/周期 × ${c.config.cycles || '—'} 周期${c.config.smooth_bh ? '，平滑' : ''}`;
+    const same = c => !main || proto(c) === main, pick = c => p ? p.ids.includes(c.id) : same(c);
+    $('dBase').innerHTML = base.length ? base.map(c => `<label class="chk" style="display:flex"><input type="checkbox" class="dB" value="${c.id}" ${same(c) ? 'checked' : ''}> ${esc(c.name)} <span class="muted">${setting(c)}</span></label>`).join('') : '<span class="warn">该工况没有不填充算例：请先在“电机仿真”中新建一个“不填充（基准）”算例。</span>';
     $('dCand').innerHTML = cand.length ? '<table><tr><th>候选</th><th>回归</th><th>B800 T</th></tr>' + cand.map(c => {
       const b = c.metrics.insert_B800_RD_T;
-      return `<tr><td><label class="chk"><input type="checkbox" class="dC" value="${c.id}" ${pick(c.id) ? 'checked' : ''}> ${esc(c.name)}</label><br><span class="muted">${esc(c.config.fill.name)}</span></td><td><input type="checkbox" class="dR" value="${c.id}" ${b && b >= 1.7 && c.config.fill.kind !== 'curve' ? 'checked' : ''}></td><td class="n">${f(b)}</td></tr>`;
+      return `<tr><td><label class="chk"><input type="checkbox" class="dC" value="${c.id}" ${pick(c) ? 'checked' : ''}> ${esc(c.name)}</label><br><span class="muted">${esc(c.config.fill.name)} · ${setting(c)}</span></td><td><input type="checkbox" class="dR" value="${c.id}" ${b && b >= 1.7 && pick(c) && !['curve', 'curve2'].includes(c.config.fill.kind) ? 'checked' : ''}></td><td class="n">${f(b)}</td></tr>`;
     }).join('') + '</table>' : '该工况没有候选算例';
-    $('dName').placeholder = `自动：${MACHINE[$('dMachine').value]} ${$('dLoad').value || '模板电流'} 评分`;
+    $('dName').placeholder = `自动：${MACHINE[$('dMachine').value]} ${$('dLoad').value || '模板电流'} F`;
   }
   $('dMachine').onchange = loadDesign; $('dLoad').onchange = renderDesignCases;
   if ($('dQ').addEventListener) $('dQ').addEventListener('input', () => { $('dQ').dataset.touched = '1'; });
@@ -600,52 +613,61 @@
     const ids = cls => [...document.querySelectorAll('.' + cls)].filter(x => x.checked).map(x => x.value);
     const qs = $('dQ').value.split(',').map(s => s.trim()).filter(Boolean);
     const textures = qs.length ? await api('texture-line?q=' + qs.join(',')) : [];
-    const wr = +$('dWr').value;
-    const name = $('dName').value.trim() || `${MACHINE[$('dMachine').value]} ${$('dLoad').value || '模板电流'} 评分 ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
+    const name = $('dName').value.trim() || `${MACHINE[$('dMachine').value]} ${$('dLoad').value || '模板电流'} ${PREFS[$('dPref').value] || ''} ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
     const v = await api('studies', {name, baseline: ids('dB'), candidates: ids('dC'), basis: ids('dR'), textures,
-      engine: $('dEngine').value || undefined, w_ripple: wr, w_torque: +(1 - wr).toFixed(6)});
+      engine: $('dEngine').value || undefined, preference: $('dPref').value || undefined, focus: +$('dFocus').value || undefined});
     msg('dMsg', '已保存研究：' + v.name, 'ok'); showStudy(v); loadStudies(); loadStatus();
-  }, '计算评分中…');
+  }, '计算目标函数中…');
   function showStudy(v) {
     const s = v.study; $('dResultCard').style.display = '';
-    let h = '';
-    const rec = s.recommendation && s.recommendation.most_trusted ? (s.hypothetical || []).find(r => r.name === s.recommendation.most_trusted) : null;
+    if (!s.objective) { showScoreStudy(v); return; }
+    const o = s.objective, p = o.preference, tr = s.trusted_range, hy = s.hypothetical || [];
+    const rec = s.recommendation && s.recommendation.most_trusted ? hy.find(r => r.name === s.recommendation.most_trusted) : null;
+    let h = `<div class="${s.decision.fill ? 'hero' : 'notice'}"><div class="big">${esc(s.decision.statement)}</div>`;
     if (rec) {
       const t = rec.texture;
-      h += `<div class="hero"><div class="muted">推荐织构（可信且通过筛选的织构中支持距离最小者）</div><div class="big">${esc(rec.name)} · 最近真实牌号 ${esc(rec.nearest_grade)}</div>
-        q = ${f(t.q, 3)}，θ0 = ${f(t.theta0_deg, 2)}°，s = ${f(t.s_deg, 2)}°，Si = ${t.Si_pct}% · 轧向 B800 ${f(rec.B800_RD_T, 3)} T · 预计 S = ${f(rec.S, 2)} ± ${f(rec.S_sigma, 2)}` +
-        (s.inherit ? `<br>${esc(s.inherit.statement)}` : '') +
-        `<div class="row" style="margin-top:10px"><button class="act" id="recCase">保存为材料并新建电机验证算例 →</button><button class="sec" id="recOpen">在织构设计中查看曲线</button></div><div class="msg" id="recMsg"></div></div>`;
+      h += `<div style="margin-top:8px">推荐织构 <b>${esc(rec.name)}</b>（可信、通过筛选的织构中支持距离最小），最近真实牌号 <b>${esc(rec.nearest_grade)}</b><br>
+        q = ${f(t.q)}，θ0 = ${f(t.theta0_deg, 2)}°，s = ${f(t.s_deg, 2)}°，Si = ${+f(t.Si_pct)}% · 轧向 B800 ${f(rec.B800_RD_T)} T · 预计 F = ${f(rec.F[p])} ± ${f(rec.F_sigma[p])}${s.inherit ? `<br>${esc(s.inherit.statement)}` : ''}</div>
+        <div class="row" style="margin-top:10px"><button class="act" id="recCase">保存为材料并新建电机验证算例 →</button><button class="sec" id="recOpen">在织构设计中查看曲线</button></div><div class="msg" id="recMsg"></div>`;
     }
-    const tr = s.trusted_range;
-    if (tr) h += `<div class="notice">可信织构范围：支持距离 ≤ ${tr.support_max}，轧向 B800 ${f(tr.B800_RD_T[0], 3)}–${f(tr.B800_RD_T[1], 3)} T${tr.q_range ? `（q ${tr.q_range[0]}–${tr.q_range[1]}，${tr.textures.join('、')}）` : '（无）'}；评分最高：${esc((s.recommendation || {}).best_score || '无')}。</div>`;
-    h += `<p>基准 T0 = ${f(s.baseline.T0)} N·m，rms0 = ${f(s.baseline.rms0, 3)}%（${s.baseline.n_cycles} 个有效周期）；权重 w<sub>r</sub> = ${f(s.weights.w_ripple, 3)}，w<sub>T</sub> = ${f(s.weights.w_torque, 3)}</p>`;
-    const rows = s.candidates.concat(s.hypothetical || []);
-    h += '<div class="scroll"><table><tr><th>方案</th><th>类型</th><th>B800</th><th>平均转矩</th><th>rms %</th><th>g<sub>T</sub></th><th>r<sub>T</sub></th><th>S</th><th>范围 / ±1σ</th><th>筛选</th><th>可信</th></tr>' + rows.map(r => `<tr class="${rec && r === rec ? 'sel' : ''}"><td>${esc(r.name)}${r.nearest_grade ? `<br><span class="muted">最近 ${esc(r.nearest_grade)}，支持距离 ${f(r.support_distance, 3)}</span>` : ''}</td><td>${r.kind === 'solved' ? esc(r.fill.kind === 'curve' ? '织构材料' : r.fill.name) : '假想织构（外推）'}</td><td class="n">${f(r.B800_RD_T)}</td><td class="n">${f(r.T_avg)}</td><td class="n">${f(r.rms_pct, 2)}</td><td class="n">${f(r.g_T, 2)}</td><td class="n">${f(r.r_T, 2)}</td><td class="n"><b>${f(r.S, 2)}</b></td><td class="n">${r.S_sigma !== undefined ? '±' + f(r.S_sigma, 2) : f(r.S_min, 1) + '–' + f(r.S_max, 1)}</td><td>${r.passes ? '✓' : '<span class="bad">×</span>'}</td><td>${r.kind === 'hypothetical' ? (r.trusted ? '✓' : '') : ''}</td></tr>`).join('') + '</table></div>';
+    h += '</div>';
+    if (tr) h += `<div class="notice">可信织构：支持距离 ≤ ${tr.support_max}，轧向 B800 ${f(tr.B800_RD_T[0])}–${f(tr.B800_RD_T[1])} T${tr.q_range ? `（q ${f(tr.q_range[0])}–${f(tr.q_range[1])}，${tr.textures.map(esc).join('、')}）` : '（无）'}；F 最高：${esc((s.recommendation || {}).best_score || '无')}。</div>`;
+    if (s.protocol_note) h += `<div class="notice">${esc(s.protocol_note)}</div>`;
+    h += `<p>不填充基准（${s.baseline.n_cycles} 个有效周期）：平均转矩 ${f(s.baseline.T_avg)} N·m，均方根脉动 ${f(s.baseline.rms_pct)}%，一阶槽谐波 ${f(s.baseline.slot1)} N·m，二阶槽谐波 ${f(s.baseline.slot2)} N·m。${esc(o.label)}取向的权重：${Object.keys(METRICS).map(k => `${METRICS[k]} ${f(o.weights[p][k])}`).join('，')}。</p>`;
+    const rows = s.candidates.concat(hy);
+    h += `<div class="scroll"><table><tr><th>方案</th><th>类型</th><th>B800 T</th>${Object.values(METRICS).map(m => `<th>${m}改善 %</th>`).join('')}${Object.entries(PREFS).map(([k, n]) => `<th>${k === p ? '★ ' : ''}F ${n}</th>`).join('')}<th>范围 / ±1σ</th><th>与不填充</th><th>筛选</th><th>可信</th></tr>` + rows.map(r => r.F ? `<tr class="${rec && r === rec ? 'sel' : ''}"><td>${esc(r.name)}${r.nearest_grade ? `<br><span class="muted">最近 ${esc(r.nearest_grade)}，支持距离 ${f(r.support_distance)}</span>` : ''}</td><td>${r.kind === 'solved' ? esc(r.fill.kind.startsWith('curve') ? '织构材料' : r.fill.name) : '取样织构（外推）'}</td><td class="n">${f(r.B800_RD_T)}</td>${Object.keys(METRICS).map(k => `<td class="n">${signed(r.delta[k])}</td>`).join('')}${Object.keys(PREFS).map(k => `<td class="n">${k === p ? '<b>' : ''}${f(r.F[k])}${k === p ? '</b>' : ''}</td>`).join('')}<td class="n">${r.F_sigma ? '±' + f(r.F_sigma[p]) : f(r.F_min[p]) + '–' + f(r.F_max[p])}</td><td>${RELATION[r.relation] || ''}</td><td>${r.passes ? '✓' : '<span class="bad">×</span>'}</td><td>${r.trusted ? '✓' : ''}</td></tr>` : `<tr><td>${esc(r.name)}</td><td colspan="14" class="bad">${esc(r.error)}</td></tr>`).join('') + '</table></div>';
     h += `<p><a href="${API}studies/${v.id}/table.csv">下载表格 CSV</a></p>`;
     $('dResult').innerHTML = h;
     if (rec) {
       $('recOpen').onclick = () => openTexture(rec.texture);
       $('recCase').onclick = () => guard('recMsg', async () => {
-        const name = `${rec.name}_q${tag(rec.texture.q)}`;
-        let mat = S.materials.find(m => m.name === name) || (await loadMaterials()).find(m => m.name === name);
-        if (!mat) mat = await api('materials', {texture: rec.texture, name, engine: rec.engine});
-        await loadMaterials();
-        toMotor([mat.id], s.machine);
+        await textureToMotor(rec.texture, `${rec.name}_q${tag(rec.texture.q)}`, rec.engine, s.machine);
         if (s.ipeak) { $('cI').value = s.ipeak; renderPreview(); }
       });
     }
-    const so = s.candidates.filter(r => r.S !== undefined && r.B800_RD_T), hy = s.hypothetical || [];
-    const series = [{name: '已求解', points: true, x: so.map(r => r.B800_RD_T), y: so.map(r => r.S), labels: so.map(r => r.name)}];
-    if (hy.length) series.push({name: '假想织构', points: true, hollow: true, tags: true, x: hy.map(r => r.B800_RD_T), y: hy.map(r => r.S), err: hy.map(r => r.S_sigma), labels: hy.map(r => r.name), color: '#4f8f3a'});
-    plot($('dPlot'), series, {xlabel: '插片轧向 B800 / T', ylabel: '综合评分 S', bands: tr ? [[tr.B800_RD_T[0], tr.B800_RD_T[1], '可信 B800 范围']] : []});
+    const so = s.candidates.filter(r => r.F && r.B800_RD_T);
+    const series = [{name: '已求解', points: true, x: so.map(r => r.B800_RD_T), y: so.map(r => r.F[p]), labels: so.map(r => r.name)}];
+    if (hy.length) series.push({name: '取样织构', points: true, hollow: true, tags: true, x: hy.map(r => r.B800_RD_T), y: hy.map(r => r.F[p]), err: hy.map(r => r.F_sigma[p]), labels: hy.map(r => r.name), color: '#4f8f3a'});
+    plot($('dPlot'), series, {xlabel: '插片轧向 B800 / T', ylabel: `目标函数 F（${o.label}）`, bands: tr ? [[tr.B800_RD_T[0], tr.B800_RD_T[1], '可信 B800 范围']] : []});
     if ($('dResultCard').scrollIntoView) $('dResultCard').scrollIntoView({behavior: 'smooth'});
+  }
+  // studies saved before the objective function F was introduced: shown as saved, with their score S
+  function showScoreStudy(v) {
+    const s = v.study, rows = s.candidates.concat(s.hypothetical || []);
+    $('dResult').innerHTML = `<div class="notice">这份研究保存于目标函数 F 启用之前，按当时的综合评分 S 显示；如需 F，请用相同算例重新运行。</div><div class="scroll"><table><tr><th>方案</th><th>B800 T</th><th>平均转矩</th><th>rms %</th><th>S</th><th>筛选</th></tr>` + rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${f(r.B800_RD_T)}</td><td class="n">${f(r.T_avg)}</td><td class="n">${f(r.rms_pct)}</td><td class="n">${f(r.S)}</td><td>${r.passes ? '✓' : '×'}</td></tr>`).join('') + `</table></div><p><a href="${API}studies/${v.id}/table.csv">下载表格 CSV</a></p>`;
+    plot($('dPlot'), [], {});
+  }
+  async function textureToMotor(texture, name, engine, machine) {
+    let mat = S.materials.find(m => m.name === name) || (await loadMaterials()).find(m => m.name === name);
+    if (!mat) mat = await api('materials', {texture, name, engine});
+    await loadMaterials();
+    toMotor([mat.id], machine);
   }
   async function loadStudies() {
     try {
       const list = (await api('studies')).sort((a, b) => String(b.created_utc).localeCompare(String(a.created_utc)));
       S.studies = list;
-      $('studyList').innerHTML = !list.length ? '还没有保存的研究。' : '<table><tr><th>研究</th><th>电机 / 电流</th><th>推荐</th><th></th></tr>' + list.map(m => `<tr><td>${esc(m.name)}<br><span class="muted">${esc((m.created_utc || '').slice(0, 16).replace('T', ' '))}</span></td><td>${MACHINE[m.machine] || m.machine} / ${esc(m.ipeak || '模板')}</td><td>${esc((m.recommendation || {}).most_trusted || '—')}</td><td><button class="sec" data-study="${m.id}">打开</button></td></tr>`).join('') + '</table>';
+      $('studyList').innerHTML = !list.length ? '还没有保存的研究。' : '<table><tr><th>研究</th><th>电机 / 电流</th><th>方案 · 推荐织构</th><th></th></tr>' + list.map(m => `<tr><td>${esc(m.name)}<br><span class="muted">${esc((m.created_utc || '').slice(0, 16).replace('T', ' '))}</span></td><td>${MACHINE[m.machine] || m.machine} / ${esc(m.ipeak || '模板')}</td><td>${esc(m.decision ? (m.decision.fill ? '填充' : '不填充') : '—')} · ${esc((m.recommendation || {}).most_trusted || '—')}</td><td><button class="sec" data-study="${m.id}">打开</button></td></tr>`).join('') + '</table>';
       each($('studyList'), '[data-study]', b => { b.onclick = async () => showStudy(await api('studies/' + b.dataset.study)); });
       renderHomeRec(list);
     } catch (e) { $('studyList').textContent = '读取失败：' + e.message; }
@@ -653,12 +675,93 @@
   function renderHomeRec(list) {
     const m = list[0];
     if (!m) return;
-    $('homeRec').innerHTML = `<p><b>${esc(m.name)}</b>（${MACHINE[m.machine] || m.machine}，${esc(m.ipeak || '模板电流')}）</p><p>推荐织构：<b>${esc((m.recommendation || {}).most_trusted || '无')}</b>；评分最高：${esc((m.recommendation || {}).best_score || '无')}</p><button class="sec" data-go="design">查看全部研究</button>`;
+    $('homeRec').innerHTML = `<p><b>${esc(m.name)}</b>（${MACHINE[m.machine] || m.machine}，${esc(m.ipeak || '模板电流')}）</p><p>${m.decision ? esc(m.decision.statement) + '<br>' : ''}推荐织构：<b>${esc((m.recommendation || {}).most_trusted || '无')}</b></p><button class="sec" data-go="design">查看全部研究</button>`;
   }
+
+  // ---------- recommended texture ranges and Pareto front ----------
+  $('rgRun').onclick = () => guard('rgMsg', async () => {
+    const v = await api('ranges', {focus: +$('rgFocus').value || undefined, engine: $('rgEngine').value || undefined, generations: $('rgFront').checked ? 200 : 0});
+    msg('rgMsg', ''); showRange(v); loadRanges(); loadStatus();
+  }, '计算中（首次由关联模型计算样本约需几分钟，之后约 1 分钟）…');
+  function showRange(v) {
+    const r = v.result, span = (x, d) => `${f(x[0], d)}–${f(x[1], d)}`;
+    $('rgResult').innerHTML = `<p class="muted">从 ${r.config.n_samples} 组可信织构（支持距离 ≤ ${r.support_max}，曲线由${r.engine === 'surrogate' ? ' XGBoost 快速预测器' : '关联模型'}给出）中取目标函数 F 最高的 ${f(100 * r.top_share, 0)}%，各参数取其 5%–95% 分位；侧重指标的重要度为 ${r.config.focus}，其余为 1。</p>
+      <div class="scroll"><table><tr><th>性能取向</th><th>权重（轧向 B800 / 两向差 / 可信度）</th><th>q</th><th>θ0 °</th><th>s °</th><th>轧向 B800 T</th><th>轧向−横向 T</th><th>最近真实牌号</th><th></th></tr>` + r.ranges.map((x, i) => `<tr><td><b>${esc(x.label)}</b></td><td>${['B800_RD', 'dB', 'credibility'].map(k => f(x.weights[k])).join(' / ')}</td><td>${span(x.q, 2)}</td><td>${span(x.theta0_deg, 1)}</td><td>${span(x.s_deg, 1)}</td><td>${span(x.B800_RD_T)}</td><td>${span(x.dB_T)}</td><td>${esc(x.nearest_grade)} <span class="muted">${f(100 * x.nearest_grade_share, 0)}%</span></td><td><button class="sec" data-rg="${i}">送去电机验证 →</button></td></tr>`).join('') + `</table></div><p><a href="${API}ranges/${v.id}/ranges.csv">下载范围 CSV</a>${r.front ? ` · <a href="${API}ranges/${v.id}/front.csv">下载前沿 CSV</a>（${r.front.length} 个解）` : ''}</p>`;
+    each($('rgResult'), '[data-rg]', b => { b.onclick = () => guard('rgMsg', async () => { const t = r.ranges[+b.dataset.rg].best.texture; await textureToMotor(t, textureName(t), undefined); msg('rgMsg', ''); }, '保存为材料…'); });
+    const series = [{name: '可信织构样本', points: true, r: 1.2, color: '#cbd5e1', x: r.samples.B800_RD_T, y: r.samples.dB_T}];
+    if (r.front) series.push({name: '帕累托前沿', points: true, r: 2.5, color: '#1f4e79', x: r.front.map(p => p.B800_RD_T), y: r.front.map(p => p.dB_T), labels: r.front.map(p => `q=${f(p.texture.q)} θ0=${f(p.texture.theta0_deg, 2)} s=${f(p.texture.s_deg, 2)} 可信度 ${f(p.credibility)}`)});
+    series.push({name: '宝钢牌号', points: true, tags: true, color: '#c0504d', x: r.grades.map(g => g.B800_RD_T), y: r.grades.map(g => g.dB_T), labels: r.grades.map(g => g.name)});
+    $('rgPlot').style.display = '';
+    plot($('rgPlot'), series, {xlabel: '轧向 B800 / T', ylabel: '轧向与横向 B800 之差 / T'});
+  }
+  async function loadRanges() {
+    try {
+      const list = (await api('ranges')).sort((a, b) => String(b.created_utc).localeCompare(String(a.created_utc)));
+      fillSelect($('rgList'), list.map(m => [m.id, `${(m.created_utc || '').slice(0, 16).replace('T', ' ')}，重要度 ${m.config.focus}`]));
+      $('rgOpen').disabled = !list.length;
+    } catch (e) { msg('rgMsg', '读取失败：' + e.message, 'bad'); }
+  }
+  $('rgOpen').onclick = () => guard('rgMsg', async () => { showRange(await api('ranges/' + $('rgList').value)); msg('rgMsg', ''); });
+
+  // ---------- one-click comparisons ----------
+  const compareMachine = () => S.status ? S.status.machines.find(x => x.id === $('pMachine').value) : null;
+  function compareMachineChanged() {
+    const m = compareMachine(); if (!m) return;
+    $('pLoads').value = m.id === 'case1' ? '5A, 15A, 20A' : '4.9707A, 14.9121A';
+    renderComparePick();
+  }
+  function renderComparePick() {
+    const m = compareMachine(), four = $('pKind').value !== 'grades'; if (!m) return;
+    $('pFour').style.display = four ? '' : 'none'; $('pGrades').style.display = four ? 'none' : '';
+    fillSelect($('pMat'), S.materials.map(x => [x.id, `${x.name}（${x.nearest_grade}）`]));
+    $('pPick').innerHTML = m.library_materials.filter(x => !/^M350/.test(x)).map(x => `<label><input type="checkbox" class="pL" value="${esc(x)}"> ${esc(x)} <span class="muted">目录牌号</span></label>`).join('') + S.materials.map(x => `<label><input type="checkbox" class="pM" value="${x.id}"> ${esc(x.name)} <span class="muted">织构材料 · ${esc(x.nearest_grade)}</span></label>`).join('');
+    clearPlan();
+  }
+  function clearPlan() { S.plan = null; $('pPlanResult').innerHTML = ''; $('pStart').style.display = 'none'; }
+  function compareRequest() {
+    const ids = cls => [...document.querySelectorAll('.' + cls)].filter(x => x.checked).map(x => x.value);
+    const body = {kind: $('pKind').value === 'grades' ? 'grades' : 'four_groups', machine: $('pMachine').value, loads: $('pLoads').value.split(/[,，]/).map(x => x.trim()).filter(Boolean)};
+    if (body.kind === 'grades') Object.assign(body, {library: ids('pL'), materials: ids('pM'), two_curves: $('pTwo').checked});
+    else { if (!$('pMat').value) throw Error('请先在“织构设计”中保存一个织构材料'); body.material_id = $('pMat').value; }
+    return body;
+  }
+  ['pKind'].forEach(id => { $(id).onchange = renderComparePick; });
+  $('pMachine').onchange = compareMachineChanged;
+  ['pMat', 'pLoads', 'pPick', 'pTwo'].forEach(id => { $(id).onchange = clearPlan; });
+  $('pPlan').onclick = () => guard('pMsg', async () => {
+    const body = compareRequest(), v = await api('compare/plan', body); S.plan = {body, n: v.n_new};
+    const word = {reuse: ['ok', '用已有结果'], pending: ['run', '已在计算'], new: ['warn', '需要新算']};
+    $('pPlanResult').innerHTML = '<table><tr><th>组</th><th>电流 A</th><th>状态</th><th>算例</th><th>预计用时 h</th></tr>' + v.items.map(i => `<tr><td>${esc(i.group)}</td><td class="n">${+f(i.load_A)}</td><td>${pill(...word[i.status])}</td><td>${i.case_names.map(esc).join('<br>') || '—'}</td><td class="n">${i.status === 'new' ? f(i.hours, 2) : '—'}</td></tr>`).join('') + '</table>';
+    $('pStart').style.display = '';
+    $('pStart').textContent = v.n_new ? `确认并开始：新算 ${v.n_new} 个，预计 ${f(v.hours, 1)} 小时` : '全部已有结果，直接汇总';
+    msg('pMsg', '');
+  }, '核对已有算例…');
+  $('pStart').onclick = () => guard('pMsg', async () => {
+    if (!S.plan) throw Error('请先查看计划');
+    const v = await api('compare', Object.assign({confirm_new: S.plan.n}, S.plan.body));
+    clearPlan(); msg('pMsg', v.done ? '' : '已加入求解队列，算完后自动更新', 'ok'); showCompare(v); loadComparisons(); loadCases(); loadStatus();
+  }, '提交中…');
+  async function openCompare(id, scroll) {
+    try { showCompare(await api('compare/' + id), scroll); } catch (e) { msg('pMsg', '读取失败：' + e.message, 'bad'); }
+  }
+  function showCompare(v) {
+    S.compare = v; $('pResult').style.display = '';
+    const left = v.rows.filter(r => !r.n_cycles).length;
+    $('pTable').innerHTML = `<h3>${esc(v.name)}</h3>${v.failed.length ? `<div class="notice">求解失败：${v.failed.map(esc).join('、')}；可在下方算例列表中按相同设置重算。</div>` : left ? `<p>还有 ${left} 组在计算。</p>` : ''}<div class="scroll"><table><tr><th>组</th><th>电流 A</th><th>平均转矩 N·m</th><th>均方根脉动 %</th><th>一阶槽谐波 N·m</th><th>二阶槽谐波 N·m</th>${Object.values(PREFS).map(n => `<th>F ${n}</th>`).join('')}<th>与不填充</th></tr>` + v.rows.map(r => `<tr><td>${esc(r.group)}${r.n_cycles ? '' : ` ${r.states.map(statusPill).join('')}`}</td><td class="n">${+f(r.load_A)}</td><td class="n">${f(r.T_avg)}</td><td class="n">${f(r.rms_pct)}</td><td class="n">${f(r.slot1)}</td><td class="n">${f(r.slot2)}</td>${Object.keys(PREFS).map(k => `<td class="n">${r.F ? f(r.F[k]) : '—'}</td>`).join('')}<td>${RELATION[r.relation] || (r.fill.kind === 'vacuum' ? '基准' : '—')}</td></tr>`).join('') + `</table></div><p><a href="${API}compare/${v.id}/table.csv">下载表格 CSV</a></p>`;
+    const groups = [...new Set(v.rows.filter(r => r.F).map(r => r.group))];
+    plot($('pPlot'), groups.map(g => { const x = v.rows.filter(r => r.group === g && r.F); return {name: g, points: true, x: x.map(r => r.load_A), y: x.map(r => r.F.balanced), labels: x.map(r => g + ' F=' + f(r.F.balanced))}; }), {xlabel: '电流峰值 / A', ylabel: '目标函数 F（均衡）'});
+  }
+  async function loadComparisons() {
+    try {
+      const list = (await api('compare')).sort((a, b) => String(b.created_utc).localeCompare(String(a.created_utc)));
+      fillSelect($('pList'), list.map(m => [m.id, `${m.name}（${MACHINE[m.machine]}）`])); $('pOpen').disabled = !list.length;
+    } catch (e) { msg('pMsg', '读取失败：' + e.message, 'bad'); }
+  }
+  $('pOpen').onclick = () => openCompare($('pList').value);
 
   // ---------- start ----------
   keepForms();
   scanModeChanged();
   show(((window.location || {}).hash || '').slice(1) || 'home', false);
-  loadStatus().then(s => { if (s) { loadSurrogates(); loadMaterials(); loadStudies(); } });
+  loadStatus().then(s => { if (s) { loadSurrogates(); loadMaterials(); loadStudies(); compareMachineChanged(); } });
 })();

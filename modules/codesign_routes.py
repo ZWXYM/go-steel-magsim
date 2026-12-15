@@ -1,17 +1,23 @@
 """HTTP routes of the texture/motor co-design page (/codesign, /api/workbench/codesign/*)."""
+import csv
 import io
 from pathlib import Path
 
 from flask import Blueprint, jsonify, render_template, request, send_file
 
+from modules.codesign_model import PARAM_NAMES
+from modules.codesign_objective import METRICS, MOTOR_PREFERENCES, round3
+
+
 PREFIX = '/api/workbench/codesign'
 # POSTs allowed in the CPU-only window (no AEDT solve or model training is started by these).
-CPU_SAFE = (r'/api/workbench/codesign/(?:evaluate|scan|materials|cases|cases/import|studies|library/import|surrogates/import|setup/import-review)',
+CPU_SAFE = (r'/api/workbench/codesign/(?:evaluate|scan|materials|cases|cases/import|studies|ranges|compare/plan|library/import|surrogates/import|setup/import-review)',
             r'/api/workbench/codesign/machines/case[12]/template',
             r'/api/workbench/codesign/surrogates/tsur_[0-9a-f]{12}/activate',
             r'/api/workbench/codesign/cases/tcase_[0-9a-f]{12}/(?:cancel|clone)')
 # POSTs that start new native work (refused by the source guard when code changed after start-up).
-STARTS = (r'/api/workbench/codesign/cases/tcase_[0-9a-f]{12}/submit', r'/api/workbench/codesign/surrogates/train')
+STARTS = (r'/api/workbench/codesign/cases/tcase_[0-9a-f]{12}/submit', r'/api/workbench/codesign/surrogates/train',
+          r'/api/workbench/codesign/compare')
 
 
 def body():
@@ -241,17 +247,80 @@ def create_codesign_routes(service):
     def study(sid):
         return no_store(service.studies.get(sid))
 
+    def csv_file(name, header, rows):
+        """CSV download for people: UTF-8 with BOM, at most three decimals."""
+        out = io.StringIO()
+        w = csv.writer(out, lineterminator='\n')
+        w.writerow(header)
+        w.writerows([['' if v is None else round3(v) for v in r] for r in rows])
+        return send_file(io.BytesIO(out.getvalue().encode('utf-8-sig')), as_attachment=True, download_name=name, mimetype='text/csv')
+
+    delta_head = [f'd_{k}_pct' for k in METRICS]
+    f_head = [f'F_{p}' for p in MOTOR_PREFERENCES]
+    values = lambda r, key, names: [(r.get(key) or {}).get(k) for k in names]
+
     @bp.get(PREFIX + '/studies/<sid>/table.csv')
     def study_csv(sid):
         s = service.studies.get(sid)['study']
-        out = io.StringIO()
-        out.write('name,kind,B800_RD_T,support_distance,trusted,T_avg_Nm,rms_pct,g_T_pct,r_T_pct,S,S_min,S_max,S_sigma,passes\n')
-        for r in s['candidates'] + s.get('hypothetical', []):
-            vals = [r.get('name'), r.get('kind'), r.get('B800_RD_T'), r.get('support_distance'), r.get('trusted'),
-                    r.get('T_avg'), r.get('rms_pct'), r.get('g_T'), r.get('r_T'), r.get('S'), r.get('S_min'),
-                    r.get('S_max'), r.get('S_sigma'), r.get('passes')]
-            out.write(','.join('' if v is None else str(v) for v in vals) + '\n')
-        data = io.BytesIO(out.getvalue().encode('utf-8-sig'))
-        return send_file(data, as_attachment=True, download_name=sid + '.csv', mimetype='text/csv')
+        rows = s['candidates'] + s.get('hypothetical', [])
+        head = ['name', 'kind', 'B800_RD_T', 'support_distance', 'trusted']
+        if 'objective' not in s:  # study saved with the former score S
+            old = ['T_avg', 'rms_pct', 'g_T', 'r_T', 'S', 'S_min', 'S_max', 'S_sigma', 'passes']
+            return csv_file(sid + '.csv', head + old, [[r.get(k) for k in head + old] for r in rows])
+        return csv_file(sid + '.csv', head + list(METRICS) + delta_head + f_head + ['relation', 'passes'],
+                        [[r.get(k) for k in head + list(METRICS)] + values(r, 'delta', METRICS) + values(r, 'F', MOTOR_PREFERENCES)
+                         + [r.get('relation'), r.get('passes')] for r in rows])
+
+    # ----- texture ranges and one-click comparisons -----
+    @bp.get(PREFIX + '/ranges')
+    def ranges():
+        return no_store(service.ranges.list())
+
+    @bp.post(PREFIX + '/ranges')
+    def range_create():
+        return no_store(service.recommend_ranges(body()))
+
+    @bp.get(PREFIX + '/ranges/<rid>')
+    def range_get(rid):
+        return no_store(service.ranges.get(rid))
+
+    @bp.get(PREFIX + '/ranges/<rid>/<table>.csv')
+    def range_csv(rid, table):
+        r = service.ranges.get(rid)['result']
+        if table == 'ranges':
+            spans = ('q', 'theta0_deg', 's_deg', 'B800_RD_T', 'dB_T')
+            head = ['preference'] + [f'{k}_{e}' for k in spans for e in ('low', 'high')] + ['n', 'nearest_grade', 'nearest_grade_share']
+            rows = [[x['label']] + [v for k in spans for v in x[k]] + [x['n'], x['nearest_grade'], x['nearest_grade_share']] for x in r['ranges']]
+        elif table == 'front':
+            keys = ('B800_RD_T', 'B800_TD_T', 'dB_T', 'support_distance', 'credibility', 'nearest_grade')
+            head = list(PARAM_NAMES) + list(keys)
+            rows = [[x['texture'][k] for k in PARAM_NAMES] + [x[k] for k in keys] for x in r.get('front', [])]
+        else:
+            raise ValueError('没有该表格')
+        return csv_file(f'{rid}_{table}.csv', head, rows)
+
+    @bp.get(PREFIX + '/compare')
+    def comparisons():
+        return no_store(service.comparisons.list())
+
+    @bp.post(PREFIX + '/compare/plan')
+    def compare_plan():
+        return no_store(service.comparisons.plan(body()))
+
+    @bp.post(PREFIX + '/compare')
+    def compare_create():
+        return no_store(service.comparisons.create(body()))
+
+    @bp.get(PREFIX + '/compare/<cid>')
+    def comparison(cid):
+        return no_store(service.comparisons.get(cid))
+
+    @bp.get(PREFIX + '/compare/<cid>/table.csv')
+    def comparison_csv(cid):
+        head = ['group', 'load_A', 'n_cycles', 'B800_RD_T']
+        rows = service.comparisons.get(cid)['rows']
+        return csv_file(cid + '.csv', head + list(METRICS) + delta_head + f_head + ['relation', 'cases'],
+                        [[r.get(k) for k in head + list(METRICS)] + values(r, 'delta', METRICS) + values(r, 'F', MOTOR_PREFERENCES)
+                         + [r.get('relation'), ' '.join(r['case_names'])] for r in rows])
 
     return bp

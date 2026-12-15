@@ -62,25 +62,25 @@ details{margin-top:10px}details summary{cursor:pointer;color:#1d5fa8}
 #toast div.bad{background:#b91c1c}#toast div.ok{background:#166534}
 .scroll{max-height:460px;overflow:auto}
 </style></head><body>
-<header><div><h1>织构—电机协同设计</h1><div class="sub">织构参数 → B–H 曲线 → 插片材料 → 电机仿真 → 评分与可信织构推荐</div></div>
+<header><div><h1>织构—电机协同设计</h1><div class="sub">织构参数 → B–H 曲线 → 插片材料 → 电机仿真 → 目标函数与推荐</div></div>
 <div class="links"><span id="activity" title="后台任务">空闲</span><a href="/system">系统首页</a><a href="/system/guide/codesign_platform.md" target="_blank">使用说明</a></div></header>
 <div class="layout">
 <nav id="steps">
 <button data-tab="home"><span class="num">⌂</span>总览<span class="badge" id="b-home"></span></button>
 <button data-tab="data"><span class="num">1</span>数据与模型<span class="badge" id="b-data"></span></button>
 <button data-tab="texture"><span class="num">2</span>织构设计<span class="badge" id="b-texture"></span></button>
-<button data-tab="scan"><span class="num">3</span>可信范围<span class="badge" id="b-scan"></span></button>
+<button data-tab="scan"><span class="num">3</span>织构范围<span class="badge" id="b-scan"></span></button>
 <button data-tab="motor"><span class="num">4</span>电机仿真<span class="badge" id="b-motor"></span></button>
-<button data-tab="design"><span class="num">5</span>评分推荐<span class="badge" id="b-design"></span></button>
+<button data-tab="design"><span class="num">5</span>方案推荐<span class="badge" id="b-design"></span></button>
 </nav>
 <main>
 
 <section class="tab" id="tab-home">
-<div class="card"><h2>工作流程</h2><p class="intro">按 1→5 依次完成即可得到可信织构范围与推荐织构。每一步完成后，页面会提示下一步并把结果自动带过去。</p>
+<div class="card"><h2>工作流程</h2><p class="intro">按 1→5 依次完成，即可得到推荐的织构参数范围和插片方案。每一步完成后，页面会提示下一步并把结果自动带过去。</p>
 <div class="flow" id="flow"></div></div>
 <div class="grid2">
 <div class="card"><h2>当前数据</h2><div id="homeData" class="muted">正在读取…</div></div>
-<div class="card"><h2>最近的推荐</h2><div id="homeRec" class="muted">还没有评分研究。</div></div>
+<div class="card"><h2>最近的推荐</h2><div id="homeRec" class="muted">还没有设计研究。</div></div>
 </div>
 </section>
 
@@ -122,6 +122,10 @@ details{margin-top:10px}details summary{cursor:pointer;color:#1d5fa8}
 </section>
 
 <section class="tab" id="tab-scan">
+<div class="card"><h2>按性能取向推荐织构范围</h2><p class="intro">目标函数 F 由轧向 B800、轧向与横向 B800 之差和预测可信度三项归一化后加权得到。平台在可信织构中取 F 最高的 5%，给出四种取向下 q、θ0、s 的推荐范围，并用 NSGA-II 在快速预测器上搜索帕累托前沿。这一步不启动电机求解。</p>
+<div class="row"><label>侧重指标的重要度（1–9）<input id="rgFocus" type="number" min="1" max="9" step="1" value="3" data-keep></label><label>样本曲线<select id="rgEngine" data-keep><option value="">自动（有晶粒库时用关联模型）</option><option value="generator">关联模型（与论文一致）</option><option value="surrogate">XGBoost 快速预测</option></select></label><label class="chk"><input type="checkbox" id="rgFront" checked data-keep> 同时搜索帕累托前沿</label><button class="act big" id="rgRun">推荐织构范围</button>
+<label>已保存的推荐<select id="rgList"></select></label><button class="sec" id="rgOpen" disabled>打开</button></div>
+<div class="msg" id="rgMsg"></div><div id="rgResult"></div><svg class="plot" id="rgPlot" style="display:none"></svg></div>
 <div class="card"><h2>可信织构范围扫描</h2><p class="intro">对一批织构计算到四个参考牌号参数凸包的支持距离（≤ 0.2 为支持域内）和轧向 B800。<b>可信</b> = 在支持域内，且 B800 落在已验证电机结果的范围（1.822–1.985 T）内。</p>
 <div class="chips"><span class="lbl">常用：</span><button id="scPresetLine">沿牌号趋势线 q 0.76–0.95</button><button id="scPresetGrid">q × θ0 网格</button></div>
 <div class="row" style="margin-top:10px"><label>扫描方式<select id="scMode" data-keep><option value="line">沿牌号趋势线（θ0、s 随 q 线性）</option><option value="grid">q × θ0 网格（s、Si 固定）</option></select></label>
@@ -135,6 +139,14 @@ details{margin-top:10px}details summary{cursor:pointer;color:#1d5fa8}
 </section>
 
 <section class="tab" id="tab-motor">
+<div class="card"><h2>对照一键执行</h2><p class="intro">四组对照：不填充、无取向钢、取向硅钢（只用轧向曲线）、取向硅钢（轧向和横向曲线）。牌号对照：不填充加任选牌号。平台先核对已有结果，列出需要新算的算例和预计用时，确认后才开始求解。</p>
+<div class="row"><label>对照<select id="pKind"><option value="four_groups">四组对照</option><option value="grades">牌号对照</option></select></label>
+<label>电机<select id="pMachine"><option value="case1">算例一</option><option value="case2">算例二</option></select></label>
+<label>电流（峰值，逗号分隔）<input id="pLoads" class="mid" value="5A, 15A, 20A"></label><label id="pFour">取向硅钢<select id="pMat"></select></label><button class="act" id="pPlan">查看计划</button></div>
+<div id="pGrades" style="display:none;margin-top:10px"><div class="matpick" id="pPick"></div><label class="chk" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="pTwo"> 织构材料同时用轧向和横向曲线（求解时间约为 3 倍）</label></div>
+<div class="msg" id="pMsg"></div><div id="pPlanResult"></div><button class="act big" id="pStart" style="display:none;margin-top:8px">确认并开始</button>
+<div class="row" style="margin-top:10px"><label>已有对照<select id="pList"></select></label><button class="sec" id="pOpen" disabled>打开</button></div>
+<div id="pResult" style="display:none"><div id="pTable"></div><svg class="plot" id="pPlot"></svg></div></div>
 <div class="card"><h2>新建电机算例</h2>
 <div id="mReady" class="msg"></div>
 <div class="row"><label>电机<select id="cMachine" data-keep><option value="case1">算例一（4p18s，48 片插片）</option><option value="case2">算例二（SynRRotor，20 条插片）</option></select></label>
@@ -149,18 +161,18 @@ details{margin-top:10px}details summary{cursor:pointer;color:#1d5fa8}
 <div class="row"><label>电机<select id="fMachine"><option value="">全部</option><option value="case1">算例一</option><option value="case2">算例二</option></select></label>
 <label>来源<select id="fOrigin"><option value="">全部</option><option value="platform">平台新建</option><option value="imported">论文结果</option></select></label>
 <label>状态<select id="fStatus"><option value="">全部</option></select></label><label>名称 / 材料包含<input id="fText" class="mid"></label><button class="sec" id="cRefresh">刷新</button></div>
-<div class="row" style="margin-top:8px"><span class="muted" id="caseSel">勾选已完成的算例可直接做评分研究。</span><button class="sec" id="caseToDesign" disabled>用勾选的算例做评分研究 →</button></div>
+<div class="row" style="margin-top:8px"><span class="muted" id="caseSel">勾选已完成的算例可直接做设计研究。</span><button class="sec" id="caseToDesign" disabled>用勾选的算例做设计研究 →</button></div>
 <div id="caseList" class="muted" style="margin-top:8px">—</div><div class="pager" id="casePager"></div></div>
 <div class="card" id="caseDetailCard" style="display:none"><div id="caseDetail"></div></div>
 </section>
 
 <section class="tab" id="tab-design">
-<div class="card"><h2>筛选评分与可信织构推荐</h2><p class="intro">S = w<sub>r</sub>·r<sub>T</sub> + w<sub>T</sub>·g<sub>T</sub>（r<sub>T</sub>：rms 脉动相对不填充的降幅 %；g<sub>T</sub>：平均转矩变化 %）；筛选 g<sub>T</sub> ≥ −1%、r<sub>T</sub> &gt; 0；含离群点的周期不计入。假想织构由 GO 基准算例对轧向 B800 的线性回归外推，误差带为回归残差 1σ。</p>
+<div class="card"><h2>目标函数与推荐</h2><p class="intro">F = Σ w<sub>k</sub>·Δ<sub>k</sub>/Δ<sub>k</sub><sup>ref</sup>，四项指标为平均转矩、均方根脉动、一阶和二阶槽谐波，Δ<sub>k</sub> 为相对不填充的改善（%）。F &gt; 0 表示填充优于不填充。权重由重要度归一化得到，侧重的指标取 3，其余取 1。筛选条件：平均转矩变化 ≥ −1%，均方根脉动低于不填充。含离群点的周期不计入。取样织构由已求解算例对轧向 B800 的线性回归外推，误差为回归残差 1σ。</p>
 <div class="row"><label>电机<select id="dMachine"><option value="case1">算例一</option><option value="case2">算例二</option></select></label><label>电流工况<select id="dLoad"></select></label>
-<label><span>权重 w<sub>r</sub></span><input id="dWr" type="number" step="0.001" value="0.776" data-keep></label><label>假想织构 q 列表<input id="dQ" class="mid" value="0.80,0.84,0.88,0.92,0.95" data-keep></label>
+<label>性能取向<select id="dPref" data-keep><option value="balanced">均衡</option><option value="torque">高转矩优先</option><option value="ripple">低脉动优先</option><option value="slot">低槽谐波优先</option></select></label><label>侧重指标的重要度（1–9）<input id="dFocus" type="number" min="1" max="9" step="1" value="3" data-keep></label><label>取样织构 q 列表<input id="dQ" class="mid" value="0.80,0.84,0.88,0.92,0.95" data-keep></label>
 <label>计算方式<select id="dEngine"><option value="">自动</option><option value="surrogate">XGBoost</option><option value="generator">精确生成器</option></select></label></div>
 <div class="grid2" style="margin-top:12px"><div><h3>不填充基准</h3><div id="dBase" class="muted">—</div></div><div><h3>候选算例 <span class="muted" style="font-weight:400">（勾选“回归”的作为外推基准）</span></h3><div id="dCand" class="muted scroll">—</div></div></div>
-<div class="row" style="margin-top:12px"><label>研究名<input id="dName" class="mid" placeholder="自动"></label><button class="act big" id="dRun">运行评分并保存</button></div><div class="msg" id="dMsg"></div></div>
+<div class="row" style="margin-top:12px"><label>研究名<input id="dName" class="mid" placeholder="自动"></label><button class="act big" id="dRun">计算目标函数并保存</button></div><div class="msg" id="dMsg"></div></div>
 <div class="card" id="dResultCard" style="display:none"><h2>结果</h2><div id="dResult"></div><svg class="plot" id="dPlot"></svg></div>
 <div class="card"><h2>已保存的研究</h2><div id="studyList" class="muted">—</div></div>
 </section>

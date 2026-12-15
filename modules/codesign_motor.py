@@ -15,6 +15,7 @@ Cycles with isolated outliers (non-converged steps) are flagged and left out of
 averages, which reproduces the thesis' excluded cycles.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -24,6 +25,8 @@ import time
 from pathlib import Path
 
 from modules.codesign_metrics import case_metrics, waveform
+from modules.codesign_materials import straight_start
+from modules.codesign_objective import indicators
 from modules.codesign_store import RecordStore, read_json, sha256_file, utc_now, write_json_atomic
 
 AEDT_VERSION = '2025.1'
@@ -38,17 +41,17 @@ MACHINES = {
         design='Motor-CAD 2', setup='Setup1', period_ms=10.0, speed_rpm=3000,
         default_template='motor/v8_2/cases/ak_steel_m_6_carlite/motorcad_full_v8_1_ak_steel_m_6_carlite.aedt',
         defaults=dict(steps=90, cycles=3, cores=4, ipeak='', smooth_bh=True),
-        fills=('keep', 'vacuum', 'library', 'curve'), keep_material='AK Steel - M-6 Carlite',
+        fills=('keep', 'vacuum', 'library', 'curve', 'curve2'), keep_material='AK Steel - M-6 Carlite',
         library_materials=('AK Steel - M-6 Carlite', 'M350-50A_20C', 'Nippon Steel - 23ZDKH75',
                            'Nippon Steel - 23ZDKH80', 'Nippon Steel - 23ZH90', 'Nippon Steel - 27ZDKH85',
                            'Nippon Steel - 27ZDKH95'),
-        note='模板电流 IPeak 为 5 A 工况；15 A、20 A 工况在“电流”中填写。插片使用曲线材料时不统计插片铁损。'),
+        note='模板电流 IPeak 为 5 A 工况；15 A、20 A 工况在“电流”中填写。插片使用织构材料时不统计插片铁损；双曲线材料的单步求解时间约为单曲线的 3 倍。'),
     'case2': dict(
         label='算例二：RMxprt SynRRotor 4 极 24 槽 1/4 模型，20 条插条',
         design='Maxwell2DDesign1', setup='Setup1', period_ms=1000.0 / 60.0, electrical_hz=60.0, speed_rpm=1800,
         default_template=None, inserts='configs/codesign/motor2_inserts.json',
         defaults=dict(steps=90, cycles=3, cores=3, ipeak='4.9707A', phase='-35deg', smooth_bh=True),
-        fills=('vacuum', 'library', 'curve'), keep_material=None,
+        fills=('vacuum', 'library', 'curve', 'curve2'), keep_material=None,
         library_materials=('AK Steel - M-6 Carlite', 'Nippon Steel - 23ZDKH75', 'Nippon Steel - 23ZDKH80',
                            'Nippon Steel - 23ZH90', 'Nippon Steel - 27ZDKH85', 'Nippon Steel - 27ZDKH95'),
         note='额定电流 4.9707 A（峰值），电流角 −35°，与论文算例二一致；负载倍数 x3 为 14.9121 A。'),
@@ -134,12 +137,15 @@ def read_bh(path):
 
 def valid_cycles(cycles, analysis='valid'):
     """Cycles used in averages: 'valid' = every cycle without outliers (thesis rule, fig 4.16);
-    'steady' also drops cycle 1 when later cycles exist; 'last' = the last cycle if it is valid."""
+    'steady' also drops cycle 1 when later cycles exist; 'last' = the last cycle if it is valid or repeats
+    the cycle before it (a peaky but periodic waveform, such as case 2 at half load, is not a failed step)."""
     if analysis not in ('valid', 'steady', 'last'):
         raise ValueError('未知周期选取方式：' + str(analysis))
     ok = [c for c in cycles if c.get('outliers', 0) == 0]
     if analysis == 'last':
-        return [c for c in ok if c['cycle'] == max(x['cycle'] for x in cycles)] if cycles else []
+        last = sorted(cycles, key=lambda c: c['cycle'])[-2:]
+        repeats = len(last) == 2 and all(math.isclose(last[0][k], last[1][k], rel_tol=1e-3) for k in ('T_avg', 'rms_pct'))
+        return [c for c in last[-1:] if c in ok or repeats]
     if analysis == 'steady' and len(cycles) > 1:
         ok = [c for c in ok if c['cycle'] > 1] or ok
     return ok
@@ -266,8 +272,14 @@ class CodesignMotor:
             material = self.materials.get(fill.get('material_id'))
             out.update(name=material['name'], material_id=material['id'], texture=material['texture'],
                        support_distance=material['support_distance'], trusted=material['trusted'],
-                       B800_RD_T=material['B800_RD_T'], nearest_grade=material['nearest_grade'])
+                       B800_RD_T=material['B800_RD_T'], nearest_grade=material['nearest_grade'], low_field='straight_start')
         return out
+
+    def insert_tables(self, fill):
+        """B-H tables a curve fill writes into the case folder: RD, and TD for the two-curve fill."""
+        dirs = {'curve': {'insert_bh.csv': 'RD'}, 'curve2': {'insert_bh.csv': 'RD', 'insert_bh_TD.csv': 'TD'}}.get(fill['kind'], {})
+        return {name: straight_start(read_bh(self.materials.store.file(fill['material_id'], f'bh_{d}.csv')))
+                for name, d in dirs.items()}
 
     def prepare(self, data):
         machine = data.get('machine')
@@ -290,9 +302,9 @@ class CodesignMotor:
             project = folder / 'model.aedt'
             shutil.copyfile(template, project)
             files = ['model.aedt', 'case.json']
-            if fill['kind'] == 'curve':
-                shutil.copyfile(self.materials.store.file(fill['material_id'], 'bh_RD.csv'), folder / 'insert_bh.csv')
-                files.append('insert_bh.csv')
+            for name_, pts in self.insert_tables(fill).items():
+                write_bh(folder / name_, pts)
+                files.append(name_)
             if machine == 'case2':
                 shutil.copyfile(self.project / spec['inserts'], folder / 'inserts.json')
                 files.append('inserts.json')
@@ -346,12 +358,12 @@ class CodesignMotor:
         loss = [lc for lc in c['metrics'].get('loss_cycles', []) if lc['cycle'] in {u['cycle'] for u in use}]
         return dict(id=c['id'], name=c['name'], machine=c['machine'], origin=c['origin'],
                     ipeak=cfg.get('ipeak') or '', phase=cfg.get('phase', ''), steps=cfg.get('steps'),
+                    protocol=[cfg.get('steps'), cfg.get('cycles'), bool(cfg.get('smooth_bh'))],
                     fill=cfg['fill'], B800_RD_T=c['metrics'].get('insert_B800_RD_T', cfg['fill'].get('B800_RD_T')),
                     cycles_used=[u['cycle'] for u in use], cycles_flagged=[x['cycle'] for x in cycles if x.get('outliers')],
-                    per_cycle=[dict(cycle=u['cycle'], T_avg=u['T_avg'], rms_pct=u['rms_pct'], H18=u.get('H18'))
-                               for u in use],
+                    per_cycle=[dict(indicators(u, c['machine']), cycle=u['cycle']) for u in use],
+                    **{k: mean(k, [indicators(u, c['machine']) for u in use]) for k in ('slot1', 'slot2')},
                     T_avg=mean('T_avg', use), rms_pct=mean('rms_pct', use), pp_pct=mean('pp_pct', use),
-                    H18=mean('H18', use) if use and 'H18' in use[0] else None,
                     P_core_W=mean('P_core_W', loss))
 
     def finish(self, record_id):
