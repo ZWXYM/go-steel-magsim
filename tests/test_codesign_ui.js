@@ -10,7 +10,7 @@ const machine = (id, fills, tpl) => ({id, label: id, note: '', fills, library_ma
 const status = {library: {available: true, sha256: 'f9c634da600b1234', info: {n_orientations: 60000}, path: 'lib.npz', source: 'src'},
   engines: ['generator', 'surrogate'], surrogates: 1, active_surrogate: 'tsur_aaaaaaaaaaaa', materials: 1, cases: 2, cases_by_status: {imported: 2}, studies: 0, storage: 'store',
   reference: {reference_sha256: 'abcdef1234567', params: {B27R090: {q: 0.87, theta0_deg: 4, s_deg: 6, Si_pct: 3.1}}},
-  machines: [machine('case1', ['keep', 'vacuum', 'library', 'curve'], true), machine('case2', ['vacuum', 'library', 'curve'], false)],
+  machines: [machine('case1', ['keep', 'vacuum', 'library', 'curve', 'curve2'], true), machine('case2', ['vacuum', 'library', 'curve'], false)],
   queue: {running: [], queued: [], blocked_reason: null}, texture_line: [{name: 'X3', q: 0.88, theta0_deg: 3.8, s_deg: 5.8, Si_pct: 3.1}],
   review_folders: ['D:\\review'], setup: {status: 'idle'}, texture_limits: {q: [0, 1], theta0_deg: [0, 45], s_deg: [0.5, 45], Si_pct: [0, 6.5]}};
 const evalResult = {engine: 'generator', H_A_per_m: H, B_T: {RD: H.map(h => Math.min(1.96, h / 400)), TD: H.map(h => Math.min(1.5, h / 600))},
@@ -21,6 +21,23 @@ const imported = {id: 'tcase_aaaaaaaaaaaa', kind: 'motor_case', name: 'A4_m6', m
   state: {status: 'imported', flagged_cycles: [2]}, metrics: {cycles: [{cycle: 1, T_avg: 1.87, rms_pct: 6.2, H18: 0.139}], insert_B800_RD_T: 1.82}};
 const base = {id: 'tcase_bbbbbbbbbbbb', kind: 'motor_case', name: 'A5_nofill', machine: 'case1', origin: 'imported', config: {fill: {kind: 'vacuum', name: 'vacuum'}, ipeak: ''},
   state: {status: 'imported'}, metrics: {cycles: [{cycle: 1, T_avg: 1.84, rms_pct: 8.5, H18: 0.15}]}};
+
+const F = v => ({balanced: v, torque: v, ripple: v, slot: v});
+const zero = {T_avg: 1.82749683, rms_pct: 19.44604783, slot1: 35.08, slot2: 7.7};
+const rangeRow = {preference: 'balanced', label: '均衡', weights: {B800_RD: 1 / 3, dB: 1 / 3, credibility: 1 / 3}, n: 150, q: [0.828, 0.911], theta0_deg: [2.608, 5.229],
+  s_deg: [4.615, 7.173], B800_RD_T: [1.922, 1.961], dB_T: [0.253, 0.289], nearest_grade: 'B27R090', nearest_grade_share: 0.51,
+  best: {texture: {q: 0.9030104, theta0_deg: 3.143988, s_deg: 5.160646, Si_pct: 3.1001937}}};
+const range = {id: 'trng_aaaaaaaaaaaa', config: {focus: 3}, result: {config: {n_samples: 3000, focus: 3}, top_share: 0.05, support_max: 0.2, ranges: [rangeRow],
+  samples: {B800_RD_T: [1.9, 1.95], dB_T: [0.3, 0.26]}, grades: [{name: 'B27R090', B800_RD_T: 1.94, dB_T: 0.27}]}};
+const planned = {n_new: 2, hours: 6.7, items: [{group: '不填充', load_A: 5, status: 'reuse', case_names: ['A5_nofill'], hours: 0}, {group: 'X3，只用轧向曲线', load_A: 5, status: 'new', case_names: [], hours: 1.7}]};
+const compared = {id: 'tcmp_aaaaaaaaaaaa', name: '四组对照', done: false, failed: [], rows: [
+  {group: '不填充', fill: {kind: 'vacuum'}, load_A: 5, n_cycles: 5, T_avg: 1.840670918, rms_pct: 8.5135037, slot1: 0.11, slot2: 0.15, states: ['imported']},
+  {group: '无取向钢 M350-50A', fill: {kind: 'library'}, load_A: 5, n_cycles: 3, T_avg: 1.87, rms_pct: 6.9, slot1: 0.08, slot2: 0.14, states: ['imported'], F: F(0.5744421), relation: 'fill_dominates'},
+  {group: 'X3，轧向和横向曲线', fill: {kind: 'curve2'}, load_A: 5, n_cycles: 0, states: ['queued']}]};
+const study = {id: 'tdes_aaaaaaaaaaaa', name: 's', study: {machine: 'case1', ipeak: '', objective: {preference: 'balanced', label: '均衡', focus: 3, weights: {balanced: {T_avg: 0.25, rms_pct: 0.25, slot1: 0.25, slot2: 0.25}}},
+  decision: {fill: true, statement: '均衡取向下推荐填充'}, baseline: {n_cycles: 5, T_avg: 1.840670918, rms_pct: 8.5135037, slot1: 0.11, slot2: 0.15},
+  candidates: [{name: 'A4_m6', kind: 'solved', fill: {kind: 'keep', name: 'M-6'}, B800_RD_T: 1.8217018, delta: zero, F: F(0.74331636), F_min: F(0.618), F_max: F(0.887), relation: 'fill_dominates', passes: true}]}};
+const oldStudy = {id: 'tdes_bbbbbbbbbbbb', name: 'old', study: {weights: {w_ripple: 0.776}, candidates: [{name: 'A4_m6', B800_RD_T: 1.82, T_avg: 1.87, rms_pct: 6.9, S: 15.4321, passes: true}]}};
 
 function harness() {
   const nodes = new Map(), calls = [], lists = {};
@@ -47,6 +64,10 @@ function harness() {
         summary: {test_all: {rmse16_T: 0.0007, R2: 0.9995}}, check_against_generator: {rmse16_T: 0.00067, max_abs_T: 0.0063}}]);
       if (route === 'materials' && method === 'GET') return reply([mat]);
       if (route === 'studies' && method === 'GET') return reply([]);
+      if (route === 'ranges') return reply(method === 'GET' ? [] : range);
+      if (route === 'compare/plan') return reply(planned);
+      if (route === 'compare') return reply(method === 'GET' ? [] : compared);
+      if (route === 'studies' && method === 'POST') return reply(JSON.parse(opt.body).name === 'old' ? oldStudy : study);
       if (route === 'evaluate') return reply(evalResult);
       if (route === 'materials' && method === 'POST') return reply({id: 'tmat_bbbbbbbbbbbb', name: JSON.parse(opt.body).name, B800_RD_T: 1.95, trusted: true});
       if (route === 'cases' && method === 'GET') return reply([imported, base]);
@@ -81,7 +102,7 @@ const tick = async () => { for (let i = 0; i < 6; i++) await new Promise(r => se
   assert.match(h.node('flow').innerHTML, /电机模板 1\/2/);
   assert.equal(h.node('revPath').value, 'D:\\review');
   assert.equal(h.node('lim-q').textContent, '允许 0–1');
-  assert.match(h.node('surList').innerHTML, /0\.00070 T/);
+  assert.match(h.node('surList').innerHTML, /0\.70 mT · R² > 0\.999/);
   assert.match(h.node('activity').textContent, /空闲/);
   // one-step import posts the review folder and polls quickly
   await h.node('revImport').onclick();
@@ -125,6 +146,42 @@ const tick = async () => { for (let i = 0; i < 6; i++) await new Promise(r => se
   await h.node('cPrep').onclick();
   assert.match(h.node('cMsg').textContent, /模板不存在/);
   assert.equal(h.calls.filter(x => x.route.endsWith('/submit')).length, subs);
+  // two-curve fill is passed through
+  h.node('cMachine').value = 'case1'; h.node('cFill').value = 'curve2'; h.node('cI').value = '';
+  h.lists['.cMat'] = [{checked: true, value: 'tmat_aaaaaaaaaaaa'}];
+  await h.node('cPrep').onclick();
+  const two = h.calls.filter(x => x.method === 'POST' && x.route === 'cases').pop().body;
+  assert.deepEqual([two.fill.kind, two.name], ['curve2', 'M1_X3_q088_RDTD']);
+  // texture ranges: table, then the best texture of a preference becomes a material for a motor case
+  h.node('rgFocus').value = '3'; h.node('rgFront').checked = true;
+  await h.node('rgRun').onclick();
+  assert.deepEqual(h.calls.find(x => x.method === 'POST' && x.route === 'ranges').body, {focus: 3, generations: 200});
+  assert.match(h.node('rgResult').innerHTML, /0\.83–0\.91/); assert.match(h.node('rgResult').innerHTML, /2\.6–5\.2/);
+  assert.match(h.node('rgPlot').innerHTML, /circle/);
+  // one-click comparison: nothing is started before the plan is confirmed
+  h.node('pKind').value = 'four_groups'; h.node('pMachine').value = 'case1'; h.node('pLoads').value = '5A'; h.node('pMat').value = 'tmat_aaaaaaaaaaaa';
+  await h.node('pStart').onclick();
+  assert.ok(!h.calls.some(x => x.method === 'POST' && x.route === 'compare')); assert.match(h.node('pMsg').textContent, /先查看计划/);
+  await h.node('pPlan').onclick();
+  assert.match(h.node('pStart').textContent, /新算 2 个，预计 6\.7 小时/);
+  await h.node('pStart').onclick();
+  assert.deepEqual(h.calls.find(x => x.method === 'POST' && x.route === 'compare').body,
+    {confirm_new: 2, kind: 'four_groups', machine: 'case1', loads: ['5A'], material_id: 'tmat_aaaaaaaaaaaa'});
+  assert.match(h.node('pTable').innerHTML, /0\.574/); assert.match(h.node('pTable').innerHTML, /还有 1 组在计算/);
+  // design study with F, and a study saved with the former score S
+  h.node('dMachine').value = 'case1'; h.node('dQ').value = ''; h.node('dPref').value = 'balanced'; h.node('dFocus').value = '3'; h.node('dName').value = 's';
+  await h.node('dRun').onclick();
+  const asked = h.calls.filter(x => x.method === 'POST' && x.route === 'studies').pop().body;
+  assert.deepEqual([asked.preference, asked.focus], ['balanced', 3]);
+  assert.match(h.node('dResult').innerHTML, /0\.743/); assert.match(h.node('dResult').innerHTML, /填充占优/);
+  // no number on the page carries more than three decimals
+  for (const id of ['dResult', 'pTable', 'rgResult', 'pPlanResult', 'surList', 'tResult', 'caseList', 'matList']) {
+    const text = h.node(id).innerHTML.replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(text, /\d\.\d{4,}/, id);
+  }
+  h.node('dName').value = 'old';
+  await h.node('dRun').onclick();
+  assert.match(h.node('dResult').innerHTML, /综合评分 S/); assert.match(h.node('dResult').innerHTML, /15\.432/);
   // case filter narrows the list
   h.node('fText').value = 'nofill'; h.node('fMachine').value = ''; h.node('fOrigin').value = ''; h.node('fStatus').value = '';
   h.node('fText').handlers.input();

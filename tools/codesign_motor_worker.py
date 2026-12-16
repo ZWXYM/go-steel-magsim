@@ -3,7 +3,8 @@
 The case folder was prepared by modules/codesign_motor.py and holds:
   case.json      frozen configuration (machine, fill material, steps, cycles, current ...)
   model.aedt     a fresh copy of the machine template (never the template itself)
-  insert_bh.csv  B-H table of a curve material (only for fill kind "curve")
+  insert_bh.csv  rolling-direction B-H table (fill kinds "curve" and "curve2")
+  insert_bh_TD.csv  transverse B-H table (fill kind "curve2")
   inserts.json   strip polygons (machine "case2" only)
 
 Machine "case1" (4p18s Motor-CAD model, 48 GOES_V3_* inserts, 10 ms period) follows
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -84,6 +86,57 @@ def curve_material(app, name, bh_path, log):
     return name
 
 
+def _nonlinear(name, pts):
+    return [f'NAME:{name}', 'property_type:=', 'nonlinear', 'BTypeForSingleCurve:=', 'normal', 'HUnit:=', 'A_per_meter',
+            'BUnit:=', 'tesla', 'IsTemperatureDependent:=', False,
+            ['NAME:BHCoordinates', ['NAME:DimUnits', '', '']] + [['NAME:Point', h, b] for h, b in pts],
+            ['NAME:Temperatures']]
+
+
+def two_curve_material(app, name, folder, strips, log):
+    """Anisotropic nonlinear material (component1 = RD, component2 = TD) in one coordinate system per strip.
+
+    x of every strip's own coordinate system runs along its long edge (rolling direction), y across it."""
+    if name in app.materials.material_keys or app.materials.exists_material(name):
+        raise ValueError('工程中已存在同名材料，未覆盖: ' + name)
+    rd, td = read_bh(folder / 'insert_bh.csv'), read_bh(folder / 'insert_bh_TD.csv')
+    angles = {}
+    for n in strips:
+        ends = [[v.position[:2] for v in e.vertices] for e in app.modeler[n].edges]
+        (x0, y0), (x1, y1) = max((e for e in ends if len(e) == 2), key=lambda e: math.dist(*e))
+        th = math.atan2(y1 - y0, x1 - x0) % math.pi
+        c, s = math.cos(th), math.sin(th)
+        o = app.modeler[n].faces[0].center
+        cs = f'{n}_RDTD'
+        app.modeler.set_working_coordinate_system('Global')
+        app.modeler.create_coordinate_system(origin=[o[0], o[1], 0], mode='axis', name=cs, x_pointing=[c, s, 0], y_pointing=[-s, c, 0])
+        app.modeler.set_working_coordinate_system('Global')
+        app.modeler[n].part_coordinate_system = cs
+        if str(app.modeler[n].part_coordinate_system).strip('"') != cs:
+            raise ValueError('插片坐标系未实际设置: ' + n)
+        angles[n] = math.degrees(th)
+    app.odefinition_manager.AddMaterial(
+        [f'NAME:{name}', 'CoordinateSystemType:=', 'Cartesian', 'BulkOrSurfaceType:=', 1,
+         ['NAME:PhysicsTypes', 'set:=', ['Electromagnetic']],
+         ['NAME:permeability', 'property_type:=', 'AnisoProperty', 'unit:=', '',
+          _nonlinear('component1', rd), _nonlinear('component2', td), 'component3:=', '1000'],
+         'conductivity:=', '0', 'mass_density:=', '7650'])
+    app.oeditor.AssignMaterial(['NAME:Selections', 'Selections:=', ','.join(strips)],
+                               ['NAME:Attributes', 'MaterialValue:=', f'"{name}"', 'SolveInside:=', True])
+    write_json(folder / 'strip_angles.json', angles)
+    log(f'two-curve material {name}: RD {len(rd)} and TD {len(td)} points, {len(strips)} strip coordinate systems')
+
+
+def check_two_curve_project(project, name, strips):
+    """The saved project must hold the material with two B-H tables and give it to every strip."""
+    text = project.read_text(encoding='utf-8', errors='replace')
+    k = text.find(f"$begin '{name}'")
+    block = text[k:text.find(f"$end '{name}'", k)] if k >= 0 else ''
+    used = text.count(f"MaterialValue='\"{name}\"'")
+    if 'AnisoProperty' not in block or block.count("$begin 'BHCoordinates'") != 2 or used < strips:
+        raise ValueError(f'双曲线材料未正确写入工程（{used}/{strips} 片）')
+
+
 def configure_case1(app, cfg, folder, log):
     app['NumTorqueCycles'] = str(cfg['cycles'])
     app['NumTorquePointsPerCycle'] = str(cfg['steps'])
@@ -96,6 +149,9 @@ def configure_case1(app, cfg, folder, log):
     fill = cfg['fill']
     if fill['kind'] == 'curve':
         mat = curve_material(app, fill['name'], folder / 'insert_bh.csv', log)
+    elif fill['kind'] == 'curve2':
+        mat = None
+        two_curve_material(app, fill['name'], folder, inserts, log)
     elif fill['kind'] in ('vacuum', 'library'):
         mat = 'vacuum' if fill['kind'] == 'vacuum' else fill['name']
     else:
@@ -138,15 +194,19 @@ def configure_case2(app, cfg, folder, log):
     fill = cfg['fill']
     if fill['kind'] == 'curve':
         mat = curve_material(app, fill['name'], folder / 'insert_bh.csv', log)
+    elif fill['kind'] == 'curve2':
+        mat = None
+        two_curve_material(app, fill['name'], folder, names, log)
     elif fill['kind'] == 'vacuum':
         mat = 'vacuum'
     else:
         mat = fill['name']
-    app.assign_material(names, mat)
+    if mat is not None:
+        app.assign_material(names, mat)
     actual = sorted({app.modeler[n].material_name for n in names})
     area = sum(app.modeler[n].faces[0].area for n in names)
     log(f'{len(names)} GO strips, material {actual}, total area {area:.2f} mm2 (quarter model)')
-    if [m.casefold() for m in actual] != [mat.casefold()]:
+    if mat is not None and [m.casefold() for m in actual] != [mat.casefold()]:
         raise ValueError('插条材料未实际赋值')
     setup = app.get_setup(cfg['setup'])
     setup.props['StopTime'] = f"{cfg['cycles'] / f_e:.10g}s"
@@ -211,6 +271,8 @@ def run(folder):
         log('setup: ' + ', '.join(f'{k}={setup.props.get(k)}' for k in (
             'StopTime', 'TimeStep', 'SmoothBHCurve', 'NonlinearSolverResidual', 'SaveFieldsType')))
         app.save_project()
+        if cfg['fill']['kind'] == 'curve2':
+            check_two_curve_project(project, cfg['fill']['name'], model.get('inserts') or model['strips'])
         validation = app.validate_simple(str(folder / 'validation.log'))
         if validation != 1:
             raise ValueError('AEDT 模型验证未通过: ' + str(validation))

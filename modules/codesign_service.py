@@ -8,6 +8,8 @@ Storage layout (under <workbench storage>/codesign):
   motor/cases/tcase_*    motor cases (platform-solved or imported thesis results)
   motor/machines/        registered machine templates
   studies/tdes_*         design studies
+  ranges/trng_*          recommended texture ranges and Pareto front
+  comparisons/tcmp_*     one-click comparison runs
 """
 import json
 import os
@@ -17,10 +19,13 @@ import sys
 import threading
 from pathlib import Path
 
+from modules.codesign_compare import Comparisons
 from modules.codesign_design import DesignStudies, texture_line
 from modules.codesign_materials import INPUT_LIMITS, TextureEvaluator, TextureMaterials, parse_texture
 from modules.codesign_model import GRADES, PARAM_NAMES, ReferenceSet, nested_holdout, reference_root
 from modules.codesign_motor import CodesignMotor
+from modules.codesign_objective import info as objective_info
+from modules.codesign_pareto import TextureRanges
 from modules.codesign_setup import SetupJob, review_candidates
 from modules.codesign_store import RecordStore, read_json, sha256_file, utc_now, write_json_atomic
 from modules.codesign_surrogate import DEFAULT_TRAINING, SUPPORT_MAX, validate_training_config
@@ -38,6 +43,8 @@ class CodesignService:
         self.materials = TextureMaterials(self.base / 'materials')
         self.motor = CodesignMotor(self.root, self.base / 'motor', self.project, self.materials)
         self.studies = DesignStudies(self.base / 'studies')
+        self.ranges = TextureRanges(self.base / 'ranges')
+        self.comparisons = Comparisons(self.base / 'comparisons', self.motor)
         self.surrogates = RecordStore(self.base / 'surrogates', 'tsur')
         self.lock = threading.RLock()
         self._library = self._surrogate = None
@@ -252,6 +259,9 @@ class CodesignService:
         return dict(engine=engine, n=len(rows), n_in_support=sum(r['in_support'] for r in rows),
                     n_trusted=len(trusted), support_max=SUPPORT_MAX, rows=rows)
 
+    def recommend_ranges(self, data):
+        return self.ranges.create(self.evaluator(), data)
+
     def holdout(self):
         lib = self.library(required=True)
         p = self.base / 'holdout.json'
@@ -273,7 +283,8 @@ class CodesignService:
                     materials=len(self.materials.store.ids()), cases=len(cases),
                     cases_by_status={s: sum(1 for c in cases if (c.get('state') or {}).get('status') == s)
                                      for s in {(c.get('state') or {}).get('status') for c in cases}},
-                    studies=len(self.studies.store.ids()), machines=self.motor.machines(),
+                    studies=len(self.studies.store.ids()), ranges=len(self.ranges.store.ids()),
+                    comparisons=len(self.comparisons.store.ids()), objective=objective_info(), machines=self.motor.machines(),
                     queue=self.motor.queue_status(), engines=self.evaluator().engines,
                     texture_line=texture_line(self.reference), storage=str(self.base),
                     review_folders=review_candidates(self.root, self.config().get('review_folder')),

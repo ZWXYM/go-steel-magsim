@@ -12,7 +12,8 @@ START_PATHS=(r'/api/pipeline/[^/]+/(?:resume|rerun)',
     r'/api/workbench/calibrated-motor/batches/[^/]+/(?:start|resume|settle-interruption)',
     r'/api/workbench/motor/jobs/[^/]+/(?:submit|continue)',
     r'/api/workbench/optimization/plans/[^/]+/submit',
-    r'/api/workbench/codesign/cases/[^/]+/submit',r'/api/workbench/codesign/surrogates/train')
+    r'/api/workbench/codesign/cases/[^/]+/submit',r'/api/workbench/codesign/surrogates/train',
+    r'/api/workbench/codesign/compare')
 
 
 def starts_new_work(path):

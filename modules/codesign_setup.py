@@ -82,7 +82,7 @@ def import_review(svc, review=None, library=None, surrogate=None, case2_template
                 m = svc.import_surrogate(surrogate, 'thesis A3 a3_xgb_full', check=check)
                 c = m.get('check_against_generator')
                 row('surrogate', 'imported', f"快速预测器 {m['id']}" +
-                    (f"，核对 RMSE {c['rmse16_T']:.5f} T，最大 {c['max_abs_T']:.4f} T" if c else ''), id=m['id'])
+                    (f"，核对 RMSE {c['rmse16_T'] * 1000:.2f} mT，最大 {c['max_abs_T'] * 1000:.2f} mT" if c else ''), id=m['id'])
         else:
             row('surrogate', 'missing', f'未找到 {surrogate}')
     for machine, path in (('case2', case2_template), ('case1', case1_template)):

@@ -19,6 +19,7 @@ defusedxml>=0.7.1,<1
 
 # 机器学习
 scikit-learn>=1.4
+pymoo>=0.6.1
 xgboost>=2.0
 joblib>=1.3
 
