@@ -40,8 +40,8 @@
             .matched th:first-child { width: 32%; overflow-wrap: anywhere; }
         }
     </style>
-</head>
-<body>
+<link rel="stylesheet" href="/static/css/platform_theme.css"></head>
+<body>{% include '_platform_nav.html' %}
 <header><h1>电机筛选余量对照</h1><a href="/motor-optimization">电机优化</a>　<a href="/system">系统首页</a></header>
 {% macro margin(gate) %}
     {% if gate.margin_pctpt is none %}—{% else %}

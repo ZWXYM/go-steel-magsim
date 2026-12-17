@@ -174,7 +174,7 @@
       <dt>电机算例</dt><dd>${s.cases} 个${Object.entries(s.cases_by_status || {}).map(([k, v]) => ` · ${STATUS[k] || k} ${v}`).join('')}</dd><dt>设计研究</dt><dd>${s.studies} 个</dd>
       <dt>饱和上限</dt><dd>J ≤ 1.960 T（Ms = 1.56×10⁶ A/m）</dd><dt>存储目录</dt><dd><code>${esc(s.storage)}</code></dd></dl>`;
     $('storageInfo').innerHTML = `存储目录 <code>${esc(s.storage)}</code>；参考曲线 SHA ${esc((s.reference.reference_sha256 || '').slice(0, 12))}。`;
-    $('libInfo').innerHTML = s.library.available ? `${pill('ok', '已导入')} ${(s.library.info || {}).n_orientations || ''} 晶粒 · SHA ${esc(s.library.sha256.slice(0, 12))}<br><span class="muted">来源 <code>${esc(s.library.source)}</code></span>` : `${pill('warn', '未导入')} 导入后才能用精确生成器、训练预测器和做留出检验。`;
+    $('libInfo').innerHTML = s.library.available ? `${pill('ok', '已导入')} ${(s.library.info || {}).n_orientations || ''} 晶粒 · SHA ${esc(s.library.sha256.slice(0, 12))}<br><span class="muted">来源 <code title="${esc(s.library.source)}">${esc(String(s.library.source || '').split(/[\\/]/).slice(-2).join('/'))}</code></span>` : `${pill('warn', '未导入')} 导入后才能用精确生成器、训练预测器和做留出检验。`;
     renderMachines(s.machines);
     renderSetup(s.setup || {});
     const rl = $('revList'); if (rl) rl.innerHTML = (s.review_folders || []).map(p => `<option value="${esc(p)}">`).join('');

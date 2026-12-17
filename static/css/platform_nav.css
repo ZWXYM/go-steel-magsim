@@ -1,0 +1,10 @@
+/* common navigation bar */
+.pf-nav{position:sticky;top:0;z-index:30;height:52px;box-sizing:border-box;display:flex;align-items:center;gap:26px;padding:0 max(20px,calc((100vw - 1360px)/2 + 24px));background:#16243a;color:#fff;font:14px/1 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+.pf-nav .pf-brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
+.pf-nav .pf-brand svg{background:none;border:0;border-radius:0;padding:0;margin:0;width:24px;height:24px;flex:none}
+.pf-nav .pf-links{display:flex;gap:2px;height:100%;overflow-x:auto;scrollbar-width:none}
+.pf-nav .pf-links a{display:flex;align-items:center;padding:0 13px;color:#b9c7db;text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;border-top:2px solid transparent;transition:color .15s}
+.pf-nav .pf-links a:hover{color:#fff}
+.pf-nav .pf-links a.on{color:#fff;border-bottom-color:#6ea8ff;font-weight:600}
+@media(max-width:900px){.pf-nav{gap:12px}.pf-nav .pf-brand span{display:none}}
+.pf-nav{margin:0!important;flex-wrap:nowrap!important}

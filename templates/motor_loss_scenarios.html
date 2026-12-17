@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>电机损耗方案对照</title><link rel="stylesheet" href="/static/css/material_measurement.css"></head>
-<body>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>电机损耗方案对照</title><link rel="stylesheet" href="/static/css/material_measurement.css"><link rel="stylesheet" href="/static/css/platform_theme.css"></head>
+<body>{% include '_platform_nav.html' %}
 <header><h1>电机损耗方案对照</h1><nav aria-label="系统导航"><a href="/system">系统首页</a><a href="/calibrated-motor/batches">材料批量</a><a href="/material-loss-reference">损耗资料</a><a href="/system-data">系统数据与下载</a></nav></header>
 <main>
 {% macro number(value) %}{{ '%.8g' | format(value) if value is not none else '—' }}{% endmacro %}

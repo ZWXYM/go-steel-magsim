@@ -4,25 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fe-Si 多晶微磁学仿真平台</title>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{
-  --bg-0:#07090f;--bg-1:#0d1220;--bg-2:#111827;--bg-3:#1a2235;--bg-4:#1e2d45;
-  --border:#1e3050;--border-hi:#2a4470;
-  --cyan:#38bdf8;--cyan-d:#0ea5e9;--amber:#f59e0b;--amber-d:#d97706;
-  --green:#34d399;--red:#f87171;--purple:#a78bfa;--orange:#fb923c;
-  --t1:#e2e8f0;--t2:#94a3b8;--t3:#475569;
+  --bg-0:#f5f7fb;--bg-1:#ffffff;--bg-2:#ffffff;--bg-3:#f6f8fc;--bg-4:#eaf0f9;
+  --border:#e1e7f0;--border-hi:#c3cfe0;
+  --cyan:#1f5fbf;--cyan-d:#1f5fbf;--amber:#a8560a;--amber-d:#c2700f;
+  --green:#157347;--red:#b42323;--purple:#6b46b8;--orange:#b9500f;
+  --t1:#16243a;--t2:#42536c;--t3:#6b7b92;
   --fw:var(--font-ui);
-  --font-ui:'Exo 2',sans-serif;--font-mono:'JetBrains Mono',monospace;--font-d:'Rajdhani',sans-serif;
-  --sw:220px;--hh:54px;
+  --font-ui:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;--font-mono:Consolas,"Microsoft YaHei UI",monospace;--font-d:var(--font-ui);
+  --sw:232px;--hh:54px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg-0);color:var(--t1);font-family:var(--font-ui);font-size:14px;
   display:flex;height:100vh;overflow:hidden}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;
-  background-image:linear-gradient(rgba(56,189,248,.03) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(56,189,248,.03) 1px,transparent 1px);
+  background-image:linear-gradient(rgba(31,95,191,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(31,95,191,.03) 1px,transparent 1px);
   background-size:40px 40px;z-index:0}
 
 /* SIDEBAR */
@@ -35,7 +34,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;
 .nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;
   border-left:2px solid transparent;transition:all .15s;color:var(--t2);font-weight:500;font-size:13.5px}
 .nav-item:hover{background:var(--bg-3);color:var(--t1)}
-.nav-item.active{background:rgba(56,189,248,.08);border-left-color:var(--cyan);color:var(--cyan)}
+.nav-item.active{background:rgba(31,95,191,.08);border-left-color:var(--cyan);color:var(--cyan)}
 .nav-icon{font-size:16px;width:20px;text-align:center}
 .task-dot{width:7px;height:7px;border-radius:50%;background:var(--t3);margin-left:auto}
 .task-dot.running{background:var(--amber);box-shadow:0 0 5px var(--amber);animation:pulse 1.5s infinite}
@@ -61,18 +60,18 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;
 .card-hdr{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
 .card-title{font-family:var(--font-d);font-size:15px;font-weight:600;letter-spacing:.5px}
 .badge{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;letter-spacing:1px;text-transform:uppercase}
-.b-cyan{background:rgba(56,189,248,.15);color:var(--cyan);border:1px solid rgba(56,189,248,.3)}
-.b-amber{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
-.b-green{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
-.b-purple{background:rgba(167,139,250,.15);color:var(--purple);border:1px solid rgba(167,139,250,.3)}
-.b-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.b-cyan{background:rgba(31,95,191,.15);color:var(--cyan);border:1px solid rgba(31,95,191,.3)}
+.b-amber{background:rgba(199,123,18,.15);color:var(--amber);border:1px solid rgba(199,123,18,.3)}
+.b-green{background:rgba(29,138,85,.15);color:var(--green);border:1px solid rgba(29,138,85,.3)}
+.b-purple{background:rgba(118,80,196,.15);color:var(--purple);border:1px solid rgba(118,80,196,.3)}
+.b-red{background:rgba(207,61,61,.15);color:var(--red);border:1px solid rgba(207,61,61,.3)}
 
 /* FORM */
 .fr{display:grid;gap:12px;margin-bottom:12px}
 .fr2{grid-template-columns:1fr 1fr}.fr3{grid-template-columns:1fr 1fr 1fr}.fr4{grid-template-columns:1fr 1fr 1fr 1fr}
 .fg{display:flex;flex-direction:column;gap:5px}
 label{font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:1px;font-weight:600}
-input[type=text],input[type=number],select,textarea{
+input:is([type=text],:not([type])),input[type=number],select,textarea{
   background:var(--bg-3);border:1px solid var(--border);color:var(--t1);
   padding:8px 11px;border-radius:5px;font-family:var(--font-mono);font-size:13px;
   outline:none;transition:border-color .15s;width:100%}
@@ -92,14 +91,14 @@ select option{background:var(--bg-2)}
 .btn{padding:9px 20px;border-radius:6px;border:none;cursor:pointer;font-family:var(--font-d);
   font-size:13px;font-weight:600;letter-spacing:.5px;transition:all .15s;
   display:inline-flex;align-items:center;gap:7px}
-.btn-p{background:linear-gradient(135deg,var(--cyan-d),#0369a1);color:#fff;box-shadow:0 2px 10px rgba(14,165,233,.25)}
-.btn-p:hover{box-shadow:0 3px 15px rgba(14,165,233,.4);transform:translateY(-1px)}
-.btn-a{background:linear-gradient(135deg,var(--amber-d),#b45309);color:#fff;box-shadow:0 2px 10px rgba(245,158,11,.2)}
-.btn-a:hover{box-shadow:0 3px 15px rgba(245,158,11,.35);transform:translateY(-1px)}
+.btn-p{background:var(--cyan-d);color:#fff;box-shadow:0 2px 10px rgba(31,95,191,.25)}
+.btn-p:hover{box-shadow:0 3px 15px rgba(31,95,191,.4);transform:translateY(-1px)}
+.btn-a{background:var(--amber-d);color:#fff;box-shadow:0 2px 10px rgba(199,123,18,.2)}
+.btn-a:hover{box-shadow:0 3px 15px rgba(199,123,18,.35);transform:translateY(-1px)}
 .btn-g{background:var(--bg-3);color:var(--t2);border:1px solid var(--border)}
 .btn-g:hover{background:var(--bg-4);color:var(--t1)}
-.btn-danger{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
-.btn-danger:hover{background:rgba(248,113,113,.25)}
+.btn-danger{background:rgba(207,61,61,.15);color:var(--red);border:1px solid rgba(207,61,61,.3)}
+.btn-danger:hover{background:rgba(207,61,61,.25)}
 .btn-sm{padding:5px 12px;font-size:12px}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
 
@@ -112,11 +111,11 @@ select option{background:var(--bg-2)}
 /* FILE LIST */
 .file-list{display:flex;flex-direction:column;gap:6px;max-height:360px;overflow-y:auto}
 .input-del-btn{flex-shrink:0;width:22px;height:22px;border:none;background:transparent;color:var(--t3);font-size:16px;line-height:1;padding:0;cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;margin-left:auto}
-.input-del-btn:hover{background:rgba(239,68,68,.15);color:#ef4444}
+.input-del-btn:hover{background:rgba(207,61,61,.15);color:#b42323}
 .fi{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-3);
   border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all .15s;user-select:none}
 .fi:hover{border-color:var(--border-hi);background:var(--bg-4)}
-.fi.sel{border-color:var(--cyan-d);background:rgba(56,189,248,.08)}
+.fi.sel{border-color:var(--cyan-d);background:rgba(31,95,191,.08)}
 .fi-chk{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--border-hi);
   flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
 .fi.sel .fi-chk{background:var(--cyan-d);border-color:var(--cyan-d)}
@@ -129,7 +128,7 @@ select option{background:var(--bg-2)}
 .batch-folder{background:var(--bg-3);border:1px solid var(--border);border-radius:7px;margin-bottom:6px;overflow:hidden}
 .batch-folder-hdr{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;transition:all .15s;user-select:none}
 .batch-folder-hdr:hover{background:var(--bg-4)}
-.batch-folder-hdr.sel{background:rgba(56,189,248,.06);border-bottom:1px solid var(--border-hi)}
+.batch-folder-hdr.sel{background:rgba(31,95,191,.06);border-bottom:1px solid var(--border-hi)}
 .batch-folder-files{display:none;padding:6px 10px;border-top:1px solid var(--border)}
 .batch-folder-files.open{display:block}
 .bf-chk{width:16px;height:16px;border-radius:3px;border:1.5px solid var(--border-hi);
@@ -144,15 +143,15 @@ select option{background:var(--bg-2)}
 .sel-bar{display:flex;align-items:center;gap:8px;padding:7px 10px;
   background:var(--bg-4);border-radius:6px;margin-bottom:8px;font-size:12px;color:var(--t2)}
 .sel-all-btn{cursor:pointer;color:var(--cyan);font-size:12px;font-weight:600;margin-left:auto;
-  padding:2px 8px;border-radius:4px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);
+  padding:2px 8px;border-radius:4px;border:1px solid rgba(31,95,191,.3);background:rgba(31,95,191,.08);
   transition:all .15s}
-.sel-all-btn:hover{background:rgba(56,189,248,.18);color:var(--t1)}
+.sel-all-btn:hover{background:rgba(31,95,191,.18);color:var(--t1)}
 
 /* STATUS */
 .status-ind{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 12px;border-radius:20px;font-weight:500}
-.s-run{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
-.s-ok{background:rgba(52,211,153,.12);color:var(--green);border:1px solid rgba(52,211,153,.3)}
-.s-fail{background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.s-run{background:rgba(199,123,18,.12);color:var(--amber);border:1px solid rgba(199,123,18,.3)}
+.s-ok{background:rgba(29,138,85,.12);color:var(--green);border:1px solid rgba(29,138,85,.3)}
+.s-fail{background:rgba(207,61,61,.12);color:var(--red);border:1px solid rgba(207,61,61,.3)}
 
 /* PROPS */
 .props-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
@@ -175,7 +174,7 @@ select option{background:var(--bg-2)}
 #pred-full-b800,#pred-full-mu800{height:280px!important;max-height:280px!important}
 .pred-result-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,.8fr);gap:16px;align-items:start}
 .pred-polar-column{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:16px}
-.pred-actions{position:sticky;bottom:12px;z-index:20;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px;background:rgba(15,23,42,.88);border:1px solid var(--border);border-radius:8px;backdrop-filter:blur(8px)}
+.pred-actions{position:sticky;bottom:12px;z-index:20;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px;background:rgba(255,255,255,.88);border:1px solid var(--border);border-radius:8px;backdrop-filter:blur(8px)}
 .pred-actions .btn{white-space:nowrap}
 @media (max-width:1100px){.pred-result-grid{grid-template-columns:1fr}.pred-polar-column{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.pred-polar-column{grid-template-columns:1fr}.pred-actions{bottom:6px}}
@@ -184,9 +183,9 @@ select option{background:var(--bg-2)}
 .dtable{width:100%;border-collapse:collapse;font-size:12.5px}
 .dtable th{text-align:left;padding:10px 14px;font-size:10px;text-transform:uppercase;
   letter-spacing:1.5px;color:var(--t3);border-bottom:1px solid var(--border);font-weight:600}
-.dtable td{padding:11px 14px;border-bottom:1px solid rgba(30,48,80,.5);color:var(--t2);vertical-align:middle}
+.dtable td{padding:11px 14px;border-bottom:1px solid rgba(205,215,229,.5);color:var(--t2);vertical-align:middle}
 .dtable tr:hover td{background:var(--bg-3)}
-.info-note{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:6px;padding:9px 12px;color:var(--t2);font-size:12px;line-height:1.6}
+.info-note{background:rgba(199,123,18,.08);border:1px solid rgba(199,123,18,.25);border-radius:6px;padding:9px 12px;color:var(--t2);font-size:12px;line-height:1.6}
 .model-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
 .model-check{display:flex;gap:9px;align-items:flex-start;background:var(--bg-3);border:1px solid var(--border);border-radius:6px;padding:9px 10px;cursor:pointer}
 .model-check input{margin-top:2px;flex-shrink:0}
@@ -211,11 +210,11 @@ select option{background:var(--bg-2)}
 .odf-lb-overlay img{max-width:90vw;max-height:88vh;border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,.8)}
 /* Core loss param cards */
 .core-loss-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
-.cl-card{background:var(--bg-3);border:1px solid rgba(168,85,247,.25);border-radius:8px;padding:10px 14px}
+.cl-card{background:var(--bg-3);border:1px solid rgba(118,80,196,.25);border-radius:8px;padding:10px 14px}
 .cl-card .cl-label{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
 .cl-card .cl-val{font-family:var(--font-mono);font-size:13px;color:var(--purple);font-weight:600}
 .cl-card .cl-unit{font-size:10px;color:var(--t3);margin-top:2px}
-.cl-card .cl-note{font-size:9.5px;color:rgba(168,85,247,.6);margin-top:2px}
+.cl-card .cl-note{font-size:9.5px;color:rgba(118,80,196,.6);margin-top:2px}
 /* B-H scalar row */
 .bh-scalar-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .bhs-card{background:var(--bg-3);border:1px solid var(--border);border-radius:6px;padding:8px 12px;min-width:100px}
@@ -223,15 +222,15 @@ select option{background:var(--bg-2)}
 .bhs-val{font-family:var(--font-mono);font-size:12px;color:var(--cyan);font-weight:600}
 .mono{font-family:var(--font-mono);font-size:11.5px}
 .tbadge{display:inline-block;padding:2px 8px;border-radius:4px;font-family:var(--font-mono);font-size:10px;font-weight:600}
-.t-bat{background:rgba(56,189,248,.1);color:#38bdf8;border:1px solid rgba(56,189,248,.25)}
-.t-ps1{background:rgba(167,139,250,.1);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}
-.t-sh{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.25)}
+.t-bat{background:rgba(31,95,191,.1);color:#1f5fbf;border:1px solid rgba(31,95,191,.25)}
+.t-ps1{background:rgba(118,80,196,.1);color:#7650c4;border:1px solid rgba(118,80,196,.25)}
+.t-sh{background:rgba(29,138,85,.1);color:#1d8a55;border:1px solid rgba(29,138,85,.25)}
 
 /* ANGLE CHIPS */
 .angle-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .achip{padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:var(--bg-3);
   cursor:pointer;font-family:var(--font-mono);font-size:12px;color:var(--t2);transition:all .1s;user-select:none}
-.achip.sel{background:rgba(56,189,248,.12);border-color:var(--cyan-d);color:var(--cyan)}
+.achip.sel{background:rgba(31,95,191,.12);border-color:var(--cyan-d);color:var(--cyan)}
 
 /* COLLAPSIBLE */
 .coll-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;
@@ -259,13 +258,13 @@ select option{background:var(--bg-2)}
   transition:background .2s;border:1px solid var(--border-hi)}
 .tog::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;
   border-radius:50%;background:var(--t3);transition:all .2s}
-.tog.on{background:rgba(56,189,248,.2);border-color:var(--cyan-d)}
+.tog.on{background:rgba(31,95,191,.2);border-color:var(--cyan-d)}
 .tog.on::after{left:20px;background:var(--cyan)}
 
 /* UPLOAD */
 .upload-zone{border:2px dashed var(--border-hi);border-radius:8px;padding:28px;text-align:center;
   cursor:pointer;transition:all .2s;background:var(--bg-3)}
-.upload-zone:hover,.upload-zone.dragover{border-color:var(--cyan-d);background:rgba(56,189,248,.05)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--cyan-d);background:rgba(31,95,191,.05)}
 .upload-zone .ui{font-size:28px;opacity:.5}
 .upload-zone p{color:var(--t2);font-size:13px;margin-top:8px}
 .upload-zone small{color:var(--t3);font-size:11px}
@@ -274,9 +273,9 @@ select option{background:var(--bg-2)}
 .toast-c{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
 .toast{padding:11px 16px;border-radius:7px;font-size:13px;font-weight:500;max-width:320px;
   animation:tslide .3s ease;display:flex;align-items:center;gap:8px}
-.toast-ok{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
-.toast-err{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
-.toast-inf{background:rgba(56,189,248,.12);color:var(--cyan);border:1px solid rgba(56,189,248,.25)}
+.toast-ok{background:rgba(29,138,85,.15);color:var(--green);border:1px solid rgba(29,138,85,.3)}
+.toast-err{background:rgba(207,61,61,.15);color:var(--red);border:1px solid rgba(207,61,61,.3)}
+.toast-inf{background:rgba(31,95,191,.12);color:var(--cyan);border:1px solid rgba(31,95,191,.25)}
 @keyframes tslide{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
 
 /* BATCH INDEX FILTER */
@@ -292,7 +291,7 @@ select option{background:var(--bg-2)}
 .config-item{margin-bottom:6px}
 .angle-line{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--bg-4);border-radius:5px;margin-top:4px;cursor:pointer;font-size:12px;color:var(--t2);transition:all .15s}
 .angle-line:hover{color:var(--t1);background:var(--bg-3)}
-.angle-line.sel{background:rgba(56,189,248,.08);color:var(--cyan);border:1px solid rgba(56,189,248,.2)}
+.angle-line.sel{background:rgba(31,95,191,.08);color:var(--cyan);border:1px solid rgba(31,95,191,.2)}
 
 ::-webkit-scrollbar{width:5px;height:5px}
 ::-webkit-scrollbar-thumb{background:var(--border-hi);border-radius:3px}
@@ -305,8 +304,8 @@ select option{background:var(--bg-2)}
   border:1.5px solid var(--border);color:var(--t3);font-size:10px;font-weight:700;
   display:flex;align-items:center;justify-content:center;flex-shrink:0;
   font-family:var(--font-mono);transition:all .15s;z-index:1;position:relative}
-.nav-item.active .step-badge{background:rgba(56,189,248,.18);border-color:var(--cyan);color:var(--cyan);
-  box-shadow:0 0 6px rgba(56,189,248,.25)}
+.nav-item.active .step-badge{background:rgba(31,95,191,.18);border-color:var(--cyan);color:var(--cyan);
+  box-shadow:0 0 6px rgba(31,95,191,.25)}
 .nav-item:hover .step-badge{border-color:var(--border-hi);color:var(--t2)}
 
 /* ── TOPBAR STEP PILL ──────────────────────────────────── */
@@ -316,7 +315,7 @@ select option{background:var(--bg-2)}
 
 /* ── WORKFLOW GUIDE BANNER ─────────────────────────────── */
 .wf-guide{display:flex;align-items:flex-start;gap:14px;padding:12px 16px;
-  background:rgba(56,189,248,.035);border:1px solid rgba(56,189,248,.1);
+  background:rgba(31,95,191,.035);border:1px solid rgba(31,95,191,.1);
   border-radius:8px;margin-bottom:16px}
 .wf-guide-icon{font-size:20px;flex-shrink:0;margin-top:1px;opacity:.8}
 .wf-guide-body{flex:1;min-width:0}
@@ -324,23 +323,32 @@ select option{background:var(--bg-2)}
 .wf-guide-desc{font-size:11.5px;color:var(--t3);line-height:1.65}
 .wf-guide-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .wf-tag{font-size:10px;padding:2px 9px;border-radius:10px;font-weight:600;letter-spacing:.3px}
-.wf-tag-in{background:rgba(167,139,250,.1);color:var(--purple);border:1px solid rgba(167,139,250,.22)}
-.wf-tag-out{background:rgba(52,211,153,.1);color:var(--green);border:1px solid rgba(52,211,153,.22)}
-.wf-tag-note{background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.22)}
+.wf-tag-in{background:rgba(118,80,196,.1);color:var(--purple);border:1px solid rgba(118,80,196,.22)}
+.wf-tag-out{background:rgba(29,138,85,.1);color:var(--green);border:1px solid rgba(29,138,85,.22)}
+.wf-tag-note{background:rgba(199,123,18,.1);color:var(--amber);border:1px solid rgba(199,123,18,.22)}
 
 /* ── NEXT STEP BAR ─────────────────────────────────────── */
 .next-step{display:flex;align-items:center;gap:14px;padding:13px 18px;
-  background:rgba(52,211,153,.03);border:1px solid rgba(52,211,153,.1);
+  background:rgba(29,138,85,.03);border:1px solid rgba(29,138,85,.1);
   border-radius:8px;margin-top:4px}
 .next-step-label{flex:1;font-size:11.5px;color:var(--t3);line-height:1.5}
 .next-step-label strong{color:var(--t2);font-size:12.5px;display:block;margin-bottom:2px}
+/* LIGHT THEME REFINEMENTS */
+body{padding-top:52px}body::before{display:none}.pf-nav{position:fixed!important;top:0;left:0;right:0;padding:0 24px!important}
+.card{border-radius:12px;box-shadow:0 1px 2px rgba(22,36,58,.04),0 4px 14px rgba(22,36,58,.05)}
+label{font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--t2)}.hint{font-size:11.5px}
+.nav-sec{font-size:11.5px;letter-spacing:.5px;text-transform:none}.nav-item{margin:1px 8px;padding:10px 12px;border-left:0;border-radius:8px}.nav-item.active{background:#e9f1fd;font-weight:600}
+input:is([type=text],:not([type])),input[type=number],select,textarea{border-radius:8px;border-color:#cfd8e5;background-color:#fff}input:focus,select:focus,textarea:focus{background-color:#fff;box-shadow:0 0 0 3px rgba(31,95,191,.12)}
+.btn{border-radius:8px;letter-spacing:0}.btn-p,.btn-a{box-shadow:none}.btn-p:hover,.btn-a:hover{box-shadow:none;transform:none;filter:brightness(.92)}.btn-g{background:#fff;border-color:#cfd8e5}
+.tab-btn.active{background:#fff;box-shadow:0 1px 3px rgba(22,36,58,.14);font-weight:600}.tabs{background:#e8edf5;border-radius:10px}
+.wf-guide-title{font-size:14px}.wf-guide-desc{font-size:13px;color:var(--t2)}.wf-tag{font-size:12px;letter-spacing:0}.badge{font-size:11.5px;letter-spacing:0;text-transform:none}
+.dtable th{font-size:12.5px;letter-spacing:0;text-transform:none;background:#f3f6fb;color:#46597a}.pl,.cl-card .cl-label{font-size:12px;letter-spacing:0;text-transform:none}
+.toast{background:#fff!important;box-shadow:0 8px 24px rgba(16,28,46,.16)}
 </style>
 </head>
-<body>
+<body>{% include '_platform_nav.html' %}
 
 <nav class="sidebar">
-  <a href="/system" style="padding:14px 16px;color:var(--cyan);text-decoration:none;font-weight:600">系统首页 →</a>
-  <a href="/workbench" style="padding:14px 16px;color:var(--cyan);text-decoration:none;font-weight:600">材料校准 / 电机扫描工作台 →</a>
 <div class="sb-logo">
     <div class="lt">Fe-Si SimPlatform</div>
     <div class="ls">多晶微磁学仿真集成</div>
@@ -910,7 +918,7 @@ select option{background:var(--bg-2)}
 
 
 <!-- Execution modal -->
-<div id="exec-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9997;align-items:center;justify-content:center">
+<div id="exec-modal" style="display:none;position:fixed;inset:0;background:rgba(16,28,46,.5);z-index:9997;align-items:center;justify-content:center">
   <div style="background:var(--bg-2);border:1px solid var(--border-hi);border-radius:10px;
               width:min(860px,96vw);max-height:90vh;display:flex;flex-direction:column">
     <!-- header -->
@@ -968,7 +976,7 @@ select option{background:var(--bg-2)}
   </div>
 </dialog>
 <!-- Download check modal -->
-<div id="dl-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9998;align-items:center;justify-content:center">
+<div id="dl-modal" style="display:none;position:fixed;inset:0;background:rgba(16,28,46,.5);z-index:9998;align-items:center;justify-content:center">
   <div style="background:var(--bg-2);border:1px solid var(--border-hi);border-radius:10px;padding:24px 26px;max-width:520px;width:92%;max-height:80vh;overflow-y:auto">
     <div id="dl-content"></div>
     <div id="dl-actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap"></div>
@@ -1832,7 +1840,7 @@ async function previewScript(name){
   const r=await api('/api/task-scripts/'+encoded+'/preview');
   if(r.content){
     const w=window.open('','_blank','width=900,height=650');
-    w.document.write(`<pre style="background:#07090f;color:#94a3b8;padding:20px;font-size:12px;font-family:monospace;white-space:pre-wrap;overflow:auto">${esc(r.content)}</pre>`);
+    w.document.write(`<pre style="background:#f5f7fb;color:#42536c;padding:20px;font-size:12px;font-family:monospace;white-space:pre-wrap;overflow:auto">${esc(r.content)}</pre>`);
   }
 }
 
@@ -1995,7 +2003,7 @@ async function scanOutput(){
             <span style="font-size:11px;color:var(--t3)">${cfg.angles.length} 角度</span>
             <button class="btn btn-p btn-sm" data-config-path="${esc(cfg.path||'')}" onclick="event.stopPropagation();showMaterialRepresentative(this.dataset.configPath)" style="margin-left:auto">材料级聚合分析</button>
             ${cfg.angles.length>1?`<button class="btn btn-g btn-sm" onclick="event.stopPropagation();compareConfigAngles('${anglesDataEsc}')" style="margin-left:auto">📊 中间角验证</button>`:''}
-            <button class="btn btn-sm" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3)" onclick="event.stopPropagation();deleteOutputConfig('${esc(cfg.path||'')}','${esc(cfg.name||'')}')">✕</button>
+            <button class="btn btn-sm" style="background:rgba(207,61,61,.15);color:#b42323;border:1px solid rgba(207,61,61,.3)" onclick="event.stopPropagation();deleteOutputConfig('${esc(cfg.path||'')}','${esc(cfg.name||'')}')">✕</button>
           </div>
           ${cfg.angles.map(a=>{
             const filesEsc=esc(JSON.stringify(a.files||[]));
@@ -2200,12 +2208,12 @@ function bhChartOptions(title, yTitle='B (T)'){
     responsive:true,
     maintainAspectRatio:false,
     plugins:{
-      legend:{labels:{color:'#94a3b8',boxWidth:10}},
-      title:{display:!!title,text:title,color:'#94a3b8'}
+      legend:{labels:{color:'#42536c',boxWidth:10}},
+      title:{display:!!title,text:title,color:'#42536c'}
     },
     scales:{
-      x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#94a3b8'},ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.55)'}},
-      y:{title:{display:true,text:yTitle,color:'#94a3b8'},ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.55)'}}
+      x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#42536c'},ticks:{color:'#6b7b92'},grid:{color:'rgba(205,215,229,.55)'}},
+      y:{title:{display:true,text:yTitle,color:'#42536c'},ticks:{color:'#6b7b92'},grid:{color:'rgba(205,215,229,.55)'}}
     }
   };
 }
@@ -2268,7 +2276,7 @@ function renderMaterialProps(summary){
 function renderMaterialRepresentativeCharts(summary){
   if (typeof Chart === 'undefined') return;
   const okAngles = materialOkAngles(summary);
-  const colorForAngle = a => Number(a)===0 ? '#38bdf8' : Number(a)===90 ? '#f87171' : Number(a)===180 ? '#a78bfa' : '#34d399';
+  const colorForAngle = a => Number(a)===0 ? '#1f5fbf' : Number(a)===90 ? '#cf3d3d' : Number(a)===180 ? '#7650c4' : '#1d8a55';
   const hcRef = summary.Hc_reference_Am || 6;
   // 将仿真 H 轴按物理缩放因子映射到真实 H（仅显示，不改训练数据）
   // RD：scale_RD = Hc_ref/Hc_sim（畴壁运动主导，Hc_sim >> Hc_ref）
@@ -2308,15 +2316,15 @@ function renderMaterialRepresentativeCharts(summary){
     charts['oc-mh'] = new Chart(mh.getContext('2d'), {
       type:'bar',
       data:{labels,datasets:[
-        {type:'bar',label:'B@800 (T)',data:b800,backgroundColor:'rgba(56,189,248,.45)',borderColor:'#38bdf8',borderWidth:1,yAxisID:'y'},
-        {type:'line',label:'μr@800',data:mu800,borderColor:'#34d399',backgroundColor:'rgba(52,211,153,.16)',borderWidth:2,pointRadius:3,tension:.25,yAxisID:'y1'},
+        {type:'bar',label:'B@800 (T)',data:b800,backgroundColor:'rgba(31,95,191,.45)',borderColor:'#1f5fbf',borderWidth:1,yAxisID:'y'},
+        {type:'line',label:'μr@800',data:mu800,borderColor:'#1d8a55',backgroundColor:'rgba(29,138,85,.16)',borderWidth:2,pointRadius:3,tension:.25,yAxisID:'y1'},
       ]},
       options:{animation:false,responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{labels:{color:'#94a3b8',boxWidth:10}}},
+        plugins:{legend:{labels:{color:'#42536c',boxWidth:10}}},
         scales:{
-          x:{ticks:{color:'#64748b'}},
-          y:{beginAtZero:true,position:'left',title:{display:true,text:'B (T)',color:'#94a3b8'},ticks:{color:'#64748b'}},
-          y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'μr',color:'#94a3b8'},ticks:{color:'#64748b'}}
+          x:{ticks:{color:'#6b7b92'}},
+          y:{beginAtZero:true,position:'left',title:{display:true,text:'B (T)',color:'#42536c'},ticks:{color:'#6b7b92'}},
+          y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'μr',color:'#42536c'},ticks:{color:'#6b7b92'}}
         }}
     });
   }
@@ -2436,16 +2444,16 @@ function renderPredictionPolarChart(canvasId, summary, metric, label, color, uni
       responsive:true,
       maintainAspectRatio:false,
       plugins:{
-        legend:{labels:{color:'#94a3b8',boxWidth:10}},
+        legend:{labels:{color:'#42536c',boxWidth:10}},
         tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${Number(ctx.raw).toFixed(metric==='B800_T'?3:0)} ${unit}`}}
       },
       scales:{
         r:{
           beginAtZero:true,
-          angleLines:{color:'rgba(71,85,105,.38)'},
-          grid:{color:'rgba(30,48,80,.75)'},
-          ticks:{color:'#94a3b8',backdropColor:'rgba(15,23,42,.72)',maxTicksLimit:5},
-          pointLabels:{color:'#64748b',font:{size:10},callback:label=>{
+          angleLines:{color:'rgba(160,175,195,.38)'},
+          grid:{color:'rgba(205,215,229,.75)'},
+          ticks:{color:'#42536c',backdropColor:'rgba(255,255,255,.72)',maxTicksLimit:5},
+          pointLabels:{color:'#6b7b92',font:{size:10},callback:label=>{
             const n=parseInt(label,10);
             return n%45===0 ? label : '';
           }}
@@ -2462,8 +2470,8 @@ function renderFullDirectionCharts(full,pfx){
   const wrapId=pfx==='pred-full-'?'pred-full-wrap':'full-direction-wrap';
   const wrap=document.getElementById(wrapId); if(wrap) wrap.style.display=pfx==='pred-full-'?'grid':'block';
   if(pfx==='pred-full-'){
-    renderPredictionPolarChart('pred-full-b800', summary, 'B800_T', 'B@800 全向', '#38bdf8', 'T');
-    renderPredictionPolarChart('pred-full-mu800', summary, 'mu800', 'μr@800 全向', '#34d399', '');
+    renderPredictionPolarChart('pred-full-b800', summary, 'B800_T', 'B@800 全向', '#1f5fbf', 'T');
+    renderPredictionPolarChart('pred-full-mu800', summary, 'mu800', 'μr@800 全向', '#1d8a55', '');
     return;
   }
   const draw=(canvasId,metric,label,yTitle,color)=>{
@@ -2477,17 +2485,17 @@ function renderFullDirectionCharts(full,pfx){
     const measured=overlay.map(x=>({x:x.angle_deg,y:x[metric]})).filter(p=>Number.isFinite(p.y));
     if(measured.length){
       datasets.push({label:'仿真对照点',data:measured,showLine:false,pointRadius:5,
-        pointHoverRadius:6,borderColor:'#f59e0b',backgroundColor:'#f59e0b'});
+        pointHoverRadius:6,borderColor:'#c77b12',backgroundColor:'#c77b12'});
     }
     charts[canvasId]=new Chart(el.getContext('2d'),{type:'line',data:{datasets},
       options:{animation:false,responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{labels:{color:'#94a3b8',boxWidth:10}}},
-        scales:{x:{type:'linear',min:0,max:180,title:{display:true,text:'角度 (deg)',color:'#94a3b8'},
-                    ticks:{color:'#64748b',callback:v=>(v===0?'RD':(v===90?'TD':(v===180?'180/RD':v)))}},
-                y:{title:{display:true,text:yTitle,color:'#94a3b8'},ticks:{color:'#64748b'}}}}});
+        plugins:{legend:{labels:{color:'#42536c',boxWidth:10}}},
+        scales:{x:{type:'linear',min:0,max:180,title:{display:true,text:'角度 (deg)',color:'#42536c'},
+                    ticks:{color:'#6b7b92',callback:v=>(v===0?'RD':(v===90?'TD':(v===180?'180/RD':v)))}},
+                y:{title:{display:true,text:yTitle,color:'#42536c'},ticks:{color:'#6b7b92'}}}}});
   };
-  draw(pfx+'b800','B800_T','B@800','B (T)','#38bdf8');
-  draw(pfx+'mu800','mu800','μ@800','μr','#34d399');
+  draw(pfx+'b800','B800_T','B@800','B (T)','#1f5fbf');
+  draw(pfx+'mu800','mu800','μ@800','μr','#1d8a55');
 }
 
 function renderTransferMatrixSummary(full){
@@ -2537,12 +2545,12 @@ function showProps(props, curves, gridId){
 
 function renderCharts(props,curves,pfx){
   // Shared chart defaults
-  const gridColor='rgba(30,48,80,.55)';
-  const tickColor='#475569';
+  const gridColor='rgba(205,215,229,.55)';
+  const tickColor='#6b7b92';
   const mkAxis=(title='')=>({ticks:{color:tickColor,maxTicksLimit:6},grid:{color:gridColor},
-    title:title?{display:true,text:title,color:'#64748b',font:{size:10}}:{display:false}});
+    title:title?{display:true,text:title,color:'#6b7b92',font:{size:10}}:{display:false}});
   const baseDef={responsive:true,maintainAspectRatio:true,
-    plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+    plugins:{legend:{labels:{color:'#42536c',font:{size:10}}}},
     animation:{duration:250}};
 
   const mk=(id,cfg)=>{if(charts[id]){charts[id].destroy();delete charts[id];}
@@ -2562,30 +2570,30 @@ function renderCharts(props,curves,pfx){
       pointRadius:0,fill:false});
 
     mk(pfx+'mh',{type:'scatter',data:{datasets:[scatterDS(
-      Hf.map((h,i)=>({x:h/1000,y:Mf[i]/1e6})),'#38bdf8','M(MA/m)')]},
+      Hf.map((h,i)=>({x:h/1000,y:Mf[i]/1e6})),'#1f5fbf','M(MA/m)')]},
       options:scatterOpts('H (kA/m)','M (MA/m)')});
 
     mk(pfx+'bh',{type:'scatter',data:{datasets:[scatterDS(
-      Hf.map((h,i)=>({x:h/1000,y:Bf[i]*1000})),'#f59e0b','B(mT)')]},
+      Hf.map((h,i)=>({x:h/1000,y:Bf[i]*1000})),'#c77b12','B(mT)')]},
       options:scatterOpts('H (kA/m)','B (mT)')});
 
     mk(pfx+'mut',{type:'scatter',data:{datasets:[scatterDS(
-      Hc.map((h,i)=>({x:h/1000,y:Mut[i]})),'#34d399','μᵣ Total')]},
+      Hc.map((h,i)=>({x:h/1000,y:Mut[i]})),'#1d8a55','μᵣ Total')]},
       options:{...scatterOpts('H (kA/m)','μᵣ'),scales:{x:{...mkAxis('H (kA/m)'),type:'linear'},y:{...mkAxis('μᵣ'),min:0}}}});
 
     mk(pfx+'mud',{type:'scatter',data:{datasets:[scatterDS(
-      Hc.map((h,i)=>({x:h/1000,y:Mud[i]})),'#a78bfa','μᵣ Diff')]},
+      Hc.map((h,i)=>({x:h/1000,y:Mud[i]})),'#7650c4','μᵣ Diff')]},
       options:{...scatterOpts('H (kA/m)','dB/dH'),scales:{x:{...mkAxis('H (kA/m)'),type:'linear'},y:{...mkAxis('dB/dH'),min:0}}}});
 
     if(document.getElementById(pfx+'ene'))
       mk(pfx+'ene',{type:'scatter',data:{datasets:[scatterDS(
-        Hf.map((h,i)=>({x:h/1000,y:Ef[i]*1e16})),'#fb923c','E(×10⁻¹⁶J)')]},
+        Hf.map((h,i)=>({x:h/1000,y:Ef[i]*1e16})),'#c65a1a','E(×10⁻¹⁶J)')]},
         options:scatterOpts('H (kA/m)','E (×10⁻¹⁶ J)')});
 
     if(document.getElementById(pfx+'mmg'))
       mk(pfx+'mmg',{type:'scatter',data:{datasets:[
-        scatterDS(Hf.map((h,i)=>({x:h/1000,y:MMf[i]})),'#e879f9','|M|'),
-        scatterDS(Hf.map(h=>({x:h/1000,y:1.0})),'#f87171','期望1.0')
+        scatterDS(Hf.map((h,i)=>({x:h/1000,y:MMf[i]})),'#b14bc0','|M|'),
+        scatterDS(Hf.map(h=>({x:h/1000,y:1.0})),'#cf3d3d','期望1.0')
       ]},options:{...scatterOpts('H (kA/m)','|M| (归一化)'),
         scales:{x:{...mkAxis('H (kA/m)'),type:'linear'},y:{...mkAxis('|M|'),min:0.85,max:1.05}}}});
 
@@ -2605,30 +2613,30 @@ function renderCharts(props,curves,pfx){
         y:mkAxis(yTitle)}});
 
     mk(pfx+'mh',{type:'line',data:{labels:idx,datasets:[lineDS(
-      curves.M_full.map(m=>m/1e6),'#38bdf8','M(MA/m)')]},
+      curves.M_full.map(m=>m/1e6),'#1f5fbf','M(MA/m)')]},
       options:seqOpts('M (MA/m)')});
 
     mk(pfx+'bh',{type:'line',data:{labels:idx,datasets:[lineDS(
-      curves.B_full.map(b=>b*1000),'#f59e0b','B(mT)')]},
+      curves.B_full.map(b=>b*1000),'#c77b12','B(mT)')]},
       options:seqOpts('B (mT)')});
 
     mk(pfx+'mut',{type:'line',data:{labels:idx.slice(0,curves.mu_r_total.length),datasets:[lineDS(
-      curves.mu_r_total,'#34d399','μᵣ Total')]},
+      curves.mu_r_total,'#1d8a55','μᵣ Total')]},
       options:{...seqOpts('μᵣ'),scales:{...seqOpts('μᵣ').scales,y:{...mkAxis('μᵣ'),min:0}}}});
 
     mk(pfx+'mud',{type:'line',data:{labels:idx.slice(0,curves.mu_r_diff.length),datasets:[lineDS(
-      curves.mu_r_diff,'#a78bfa','μᵣ Diff')]},
+      curves.mu_r_diff,'#7650c4','μᵣ Diff')]},
       options:{...seqOpts('dB/dH'),scales:{...seqOpts('dB/dH').scales,y:{...mkAxis('dB/dH'),min:0}}}});
 
     if(document.getElementById(pfx+'ene'))
       mk(pfx+'ene',{type:'line',data:{labels:idx,datasets:[lineDS(
-        curves.E_total.map(e=>e*1e16),'#fb923c','E(×10⁻¹⁶J)')]},
+        curves.E_total.map(e=>e*1e16),'#c65a1a','E(×10⁻¹⁶J)')]},
         options:seqOpts('E (×10⁻¹⁶ J)')});
 
     if(document.getElementById(pfx+'mmg'))
       mk(pfx+'mmg',{type:'line',data:{labels:idx,datasets:[
-        lineDS(curves.M_mag,'#e879f9','|M|'),
-        {label:'期望1.0',data:idx.map(()=>1),borderColor:'#f87171',
+        lineDS(curves.M_mag,'#b14bc0','|M|'),
+        {label:'期望1.0',data:idx.map(()=>1),borderColor:'#cf3d3d',
          borderWidth:1,pointRadius:0,borderDash:[4,4],fill:false}
       ]},options:{...seqOpts('|M| (归一化)'),
         scales:{...seqOpts('|M|').scales,y:{...mkAxis('|M|'),min:0.85,max:1.05}}}});
@@ -2675,7 +2683,7 @@ async function smartDownload(filename){
   html+=`<div style="font-size:12px;color:var(--t3);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">引用的仿真配置</div>`;
   r.configs.forEach(c=>{
     const ok=c.ok;
-    html+=`<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg-3);border-radius:5px;margin-bottom:5px;border:1px solid ${ok?'rgba(52,211,153,.2)':'rgba(248,113,113,.25)'}">
+    html+=`<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg-3);border-radius:5px;margin-bottom:5px;border:1px solid ${ok?'rgba(29,138,85,.2)':'rgba(207,61,61,.25)'}">
       <span style="color:${ok?'var(--green)':'var(--red)'};font-weight:700;font-size:14px">${ok?'✓':'✗'}</span>
       <span style="font-family:var(--font-mono);font-size:12px;color:var(--t1)">${esc(c.name)}</span>
       <span style="margin-left:auto;font-size:11px;color:${ok?'var(--t3)':'var(--red)'}">
@@ -2684,10 +2692,10 @@ async function smartDownload(filename){
     </div>`;
   });
   if(!r.all_ok){
-    html+=`<div style="margin-top:10px;padding:9px 12px;background:rgba(248,113,113,.09);border:1px solid rgba(248,113,113,.3);border-radius:6px;font-size:12px;color:var(--red)">
+    html+=`<div style="margin-top:10px;padding:9px 12px;background:rgba(207,61,61,.09);border:1px solid rgba(207,61,61,.3);border-radius:6px;font-size:12px;color:var(--red)">
       ⚠️ 部分配置缺失，无法打包。请先执行 MX3 脚本生成步骤。</div>`;
   } else {
-    html+=`<div style="margin-top:10px;padding:9px 12px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25);border-radius:6px;font-size:12px;color:var(--green)">
+    html+=`<div style="margin-top:10px;padding:9px 12px;background:rgba(29,138,85,.08);border:1px solid rgba(29,138,85,.25);border-radius:6px;font-size:12px;color:var(--green)">
       ✓ 所有配置完整，共 ${r.total_mx3} 个 MX3 文件可一并打包下载。</div>`;
   }
   const acts=[
@@ -2878,7 +2886,7 @@ async function checkEnv(){
   const body=document.getElementById('env-body');
 
   const mkCard=(icon,title,ok,detail)=>`
-    <div style="padding:12px 14px;background:var(--bg-3);border-radius:7px;border:1px solid ${ok?'rgba(52,211,153,.2)':'rgba(248,113,113,.2)'}">
+    <div style="padding:12px 14px;background:var(--bg-3);border-radius:7px;border:1px solid ${ok?'rgba(29,138,85,.2)':'rgba(207,61,61,.2)'}">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
         <span style="font-size:16px">${icon}</span>
         <span style="font-size:12px;font-weight:600;color:${ok?'var(--green)':'var(--red)'}">${ok?'✓':'✗'} ${title}</span>
@@ -3351,7 +3359,7 @@ function renderFeatureImportance(fi) {
   _fiChartInstance = new Chart(ctx, {
     type: 'bar',
     data: {labels, datasets: [{label: '特征重要性', data: vals,
-                                backgroundColor: 'rgba(56,189,248,0.5)', borderColor: '#38bdf8', borderWidth: 1}]},
+                                backgroundColor: 'rgba(31,95,191,0.5)', borderColor: '#1f5fbf', borderWidth: 1}]},
     options: {responsive: true, plugins: {legend: {display: false}},
               scales: {y: {beginAtZero: true}}}
   });
@@ -3491,10 +3499,10 @@ function renderBHChart(data) {
   if (_bhChartInstance) {_bhChartInstance.destroy(); _bhChartInstance=null;}
   destroyChartById('bh-chart');
   const datasets = [
-    makeDs('RD', 'RD (0°)', '#38bdf8', []),
-    makeDs('TD', 'TD (90°)', '#f87171', [2,2]),
+    makeDs('RD', 'RD (0°)', '#1f5fbf', []),
+    makeDs('TD', 'TD (90°)', '#cf3d3d', [2,2]),
   ];
-  if (data.Cross45) datasets.splice(1, 0, makeDs('Cross45', '45° legacy', '#34d399', [5,3]));
+  if (data.Cross45) datasets.splice(1, 0, makeDs('Cross45', '45° legacy', '#1d8a55', [5,3]));
   _bhChartInstance = new Chart(ctx, {
     type: 'scatter',
     data: {datasets},
@@ -4411,10 +4419,10 @@ async function analyzeAngleAvg(filesJson, angleValue){
     const H=c.H_curve||[];
     const B=c.B_curve||[];
     const Bstd=c.B_std||[];
-    const datasets=[bhDataset(`${angleValue}° 均值 B-H`, H, B, '#38bdf8', {pointRadius:2,tension:.16})];
+    const datasets=[bhDataset(`${angleValue}° 均值 B-H`, H, B, '#1f5fbf', {pointRadius:2,tension:.16})];
     if(Bstd.length===B.length && r.has_std){
-      datasets.push(bhDataset('B+σ', H, H.map((_,i)=>(B[i]||0)+(Bstd[i]||0)), '#7dd3fc', {borderWidth:1,borderDash:[5,4]}));
-      datasets.push(bhDataset('B−σ', H, H.map((_,i)=>(B[i]||0)-(Bstd[i]||0)), '#7dd3fc', {borderWidth:1,borderDash:[5,4]}));
+      datasets.push(bhDataset('B+σ', H, H.map((_,i)=>(B[i]||0)+(Bstd[i]||0)), '#7fa9e0', {borderWidth:1,borderDash:[5,4]}));
+      datasets.push(bhDataset('B−σ', H, H.map((_,i)=>(B[i]||0)-(Bstd[i]||0)), '#7fa9e0', {borderWidth:1,borderDash:[5,4]}));
     }
     charts['oc-bh']=new Chart(ctx,{type:'scatter',data:{datasets},
       options:bhChartOptions(`${angleValue}° 晶粒均值 B-H（n=${r.grain_count}）`)});
@@ -4428,20 +4436,20 @@ async function analyzeAngleAvg(filesJson, angleValue){
       data:{datasets:[{
         label:`${angleValue}° 均值 M-H`,
         data:H.map((h,i)=>({x:h,y:(M[i]||0)/1e6})),
-        borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,.12)',
+        borderColor:'#1f5fbf',backgroundColor:'rgba(31,95,191,.12)',
         borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:.16,fill:false,showLine:true,parsing:false
       }]},
       options:{animation:false,responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{labels:{color:'#94a3b8',boxWidth:10}}},
-        scales:{x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#94a3b8'},ticks:{color:'#64748b'}},
-                y:{title:{display:true,text:'M (MA/m)',color:'#94a3b8'},ticks:{color:'#64748b'}}}}});
+        plugins:{legend:{labels:{color:'#42536c',boxWidth:10}}},
+        scales:{x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#42536c'},ticks:{color:'#6b7b92'}},
+                y:{title:{display:true,text:'M (MA/m)',color:'#42536c'},ticks:{color:'#6b7b92'}}}}});
   }
 }
 
 // ═══════════════════════════════════════════════════
 // 多角度对比
 // ═══════════════════════════════════════════════════
-const ANGLE_COLORS=['#38bdf8','#34d399','#fb923c','#a78bfa','#f472b6','#facc15','#60a5fa','#4ade80'];
+const ANGLE_COLORS=['#1f5fbf','#1d8a55','#c65a1a','#7650c4','#c8477f','#b38a00','#3d8bd9','#5aa02c'];
 
 async function compareConfigAngles(anglesJson){
   let angles;
@@ -4485,9 +4493,9 @@ async function compareConfigAngles(anglesJson){
   });
   window._acChart=new Chart(ctx,{type:'line',data:{datasets},
     options:{animation:false,responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{labels:{color:'#94a3b8',boxWidth:10}}},
-      scales:{x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#94a3b8'},ticks:{color:'#64748b'}},
-              y:{title:{display:true,text:'B (T)',color:'#94a3b8'},ticks:{color:'#64748b'}}}}});
+      plugins:{legend:{labels:{color:'#42536c',boxWidth:10}}},
+      scales:{x:{type:'linear',title:{display:true,text:'H (A/m)',color:'#42536c'},ticks:{color:'#6b7b92'}},
+              y:{title:{display:true,text:'B (T)',color:'#42536c'},ticks:{color:'#6b7b92'}}}}});
 }
 
 function closeAngleCompare(){
@@ -4739,7 +4747,7 @@ function showODFLightbox(url){
 <!-- Maxwell 内联导出对话框（挂在 body 层） -->
 <div id="maxwell-inline-dialog" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
      z-index:9999;background:var(--bg-2);border:1px solid var(--border-hi);border-radius:8px;
-     padding:20px;min-width:380px;max-width:560px;box-shadow:0 8px 32px rgba(0,0,0,.6)">
+     padding:20px;min-width:380px;max-width:560px;box-shadow:0 14px 44px rgba(16,28,46,.25)">
   <div style="font-weight:600;margin-bottom:14px;color:var(--cyan)">⚙️ 导出 ANSYS Maxwell .amat</div>
   <div style="display:grid;gap:10px;margin-bottom:10px">
     <div class="fg"><label>材料名称</label><input id="inline-mat-name" placeholder="GO_Sim"></div>
@@ -4757,9 +4765,9 @@ function showODFLightbox(url){
 
 <!-- ═══════ 多角度对比模态框 ═══════ -->
 <div id="angle-compare-modal" style="display:none;position:fixed;inset:0;z-index:9998;
-     background:rgba(0,0,0,.7);align-items:center;justify-content:center">
+     background:rgba(16,28,46,.5);align-items:center;justify-content:center">
   <div style="background:var(--bg-2);border:1px solid var(--border-hi);border-radius:10px;
-       padding:20px;width:min(720px,92vw);max-height:90vh;overflow-y:auto;box-shadow:0 12px 48px rgba(0,0,0,.7)">
+       padding:20px;width:min(720px,92vw);max-height:90vh;overflow-y:auto;box-shadow:0 14px 44px rgba(16,28,46,.25)">
     <div style="display:flex;align-items:center;margin-bottom:14px">
       <span style="font-size:15px;font-weight:700;color:var(--cyan)">📊 多角度 B-H 对比</span>
       <span id="ac-status" style="font-size:12px;color:var(--t3);margin-left:12px"></span>
@@ -4967,7 +4975,7 @@ function showODFLightbox(url){
           <div id="pred-core-loss" style="display:none;margin-bottom:14px">
             <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;display:flex;align-items:center;gap:8px">
               <span>ANSYS Maxwell 铁损系数估算</span>
-              <span style="color:rgba(168,85,247,.6);font-size:10px">(Steinmetz/Bertotti 先验 · 工程参考)</span>
+              <span style="color:rgba(118,80,196,.6);font-size:10px">(Steinmetz/Bertotti 先验 · 工程参考)</span>
             </div>
             <div class="core-loss-grid" id="pred-cl-grid"></div>
             <div style="font-size:10px;color:var(--t3);margin-top:6px;line-height:1.5">
@@ -5138,7 +5146,7 @@ function showODFLightbox(url){
     </div>
     <div id="pipeline-panel" style="display:none">
       <div id="pipeline-stages" style="margin-bottom:14px"></div>
-      <div id="pipeline-sim-wait" style="display:none;background:rgba(245,158,11,.1);
+      <div id="pipeline-sim-wait" style="display:none;background:rgba(199,123,18,.1);
            border:1px solid var(--amber);border-radius:6px;padding:12px;margin-bottom:12px">
         <strong style="color:var(--amber)">⏳ 仿真脚本已生成</strong>
         <p id="sim-script-name" style="font-family:var(--font-mono);font-size:12px;margin:6px 0;color:var(--t1)"></p>
@@ -5147,7 +5155,7 @@ function showODFLightbox(url){
       </div>
       <div style="font-size:12px;font-family:var(--font-mono);background:#050810;color:#22ff55;
            padding:10px;border-radius:4px;height:200px;overflow-y:auto;border:1px solid var(--border)" id="pipe-log"></div>
-      <div id="pipeline-complete" style="display:none;background:rgba(52,211,153,.1);
+      <div id="pipeline-complete" style="display:none;background:rgba(29,138,85,.1);
            border:1px solid var(--green);border-radius:6px;padding:14px;margin-top:12px">
         <strong style="color:var(--green)">🎉 流水线完成！</strong>
         <div id="pipe-final-results" style="margin-top:8px;font-size:13px;color:var(--t2)"></div>
